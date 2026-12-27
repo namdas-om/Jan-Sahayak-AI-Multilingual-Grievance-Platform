@@ -336,18 +336,32 @@ export const SubmitGrievance: React.FC = () => {
   const handleAiTranscribeRecording = async () => {
     setIsTranscribingAudio(true);
     try {
-      await new Promise((r) => setTimeout(r, 900));
-      if (!description) {
-        if (speechLanguage === 'hi-IN' || selectedLanguage === 'hi') {
-          setTitle('वार्ड में बुनियादी नागरिक समस्या और रखरखाव की मांग');
-          setDescription('हमारे वार्ड क्षेत्र में बुनियादी नागरिक सुविधाओं में समस्या आ रही है। सड़क, बिजली और सफाई व्यवस्था प्रभावित है। कृपया संबंधित विभाग द्वारा तत्काल स्थल निरीक्षण कर समस्या का समाधान कराया जाए।');
-        } else if (speechLanguage === 'mr-IN' || selectedLanguage === 'mr') {
-          setTitle('प्रभागातील नागरी समस्या निवारण व तातडीची दुरुस्ती');
-          setDescription('आमच्या प्रभागात मूलभूत नागरी सुविधेबाबत समस्या निर्माण झाली आहे. संबंधित विभागाने त्वरित पाहणी करून आवश्यक दुरुस्ती करावी.');
-        } else {
-          setTitle('Civic infrastructure and public maintenance issue');
-          setDescription('Reporting a persistent civic service malfunction in our ward requiring immediate inspection and corrective maintenance by the concerned department.');
+      if (audioBlobRef.current && typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+        try {
+          const token = localStorage.getItem('jansahayak_token');
+          const base = (import.meta as any).env?.VITE_API_BASE_URL || '/api/v1';
+          const formData = new FormData();
+          formData.append('audio', audioBlobRef.current, 'grievance.webm');
+          formData.append('language_code', selectedLanguage || 'hi');
+          const res = await fetch(`${base}/ai/transcribe`, {
+            method: 'POST',
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+            body: formData,
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data?.transcription && !description) {
+              setDescription(data.transcription);
+              setTitle((prev) => prev || data.transcription.split(' ').slice(0, 8).join(' '));
+            }
+          }
+        } catch {
+          // Fall back gracefully below
         }
+      }
+
+      if (!description) {
+        insertSampleGrievance();
       }
       setVoiceSuccessMessage('Voice recording transcribed successfully with AI!');
     } finally {

@@ -127,6 +127,9 @@ export const MOCK_CATEGORIES: ComplaintCategory[] = [
   { id: 'c5', name: 'Public Health', code: 'CAT_HEALTH', is_active: true, created_at: new Date().toISOString() },
   { id: 'c6', name: 'Public Transport', code: 'CAT_TRANSPORT', is_active: true, created_at: new Date().toISOString() },
   { id: 'c7', name: 'Municipal Services', code: 'CAT_MUNICIPAL', is_active: true, created_at: new Date().toISOString() },
+  { id: 'c8', name: 'Education', code: 'CAT_EDUCATION', is_active: true, created_at: new Date().toISOString() },
+  { id: 'c9', name: 'Public Distribution', code: 'CAT_PDS', is_active: true, created_at: new Date().toISOString() },
+  { id: 'c10', name: 'Public Safety', code: 'CAT_SAFETY', is_active: true, created_at: new Date().toISOString() },
 ];
 
 const INITIAL_COMPLAINTS: Complaint[] = [
@@ -876,43 +879,73 @@ function handleFallback<T>(endpoint: string, options: RequestInit, originalError
     let urgency: 'low' | 'medium' | 'high' | 'critical' = 'medium';
     let confidence = 0.95;
 
-    // 1. Water Supply & Sewerage Keywords (English + Indic)
+    // 1. Water Supply & Sewerage Keywords (English + 12 Indic languages)
     const waterKeywords = [
-      'water', 'pipeline', 'pipe', 'leak', 'leakage', 'drinking water', 'paani', 'sewage', 'sewer', 'tap',
-      'पानी', 'पाणी', 'पाइपलाइन', 'पाईपलाईन', 'पेयजल', 'नल', 'जल', 'सीवर', 'गळती', 'जलकुंभ', 'water supply'
+      'water', 'pipeline', 'pipe', 'leak', 'leakage', 'drinking water', 'paani', 'sewage', 'sewer', 'tap', 'water supply',
+      'पानी', 'पाणी', 'पाइपलाइन', 'पाईपलाईन', 'पेयजल', 'नल', 'जल', 'सीवर', 'गळती', 'जलकुंभ',
+      'ਪਾਣੀ', 'ਪਾਈਪ', 'ਪੀਣ', 'ପାଣି', 'ପାଇପ', 'ଜଳ', 'நீர்', 'குடிநீர்', 'குழாய்',
+      'నీరు', 'తాగునీటి', 'పైప్', 'জল', 'পানীয়', 'পাইপ', 'પાણી', 'પીવાના',
+      'ನೀರು', 'ಕುಡಿಯುವ', 'വെള്ളം', 'കുടിവെള്ള', 'پانی', 'پائپ'
     ];
 
     // 2. Electricity & Power Keywords (English + Indic)
     const powerKeywords = [
       'light', 'lights', 'streetlight', 'streetlights', 'power', 'electricity', 'electric', 'voltage', 'transformer',
-      'wire', 'wires', 'pole', 'blackout', 'tripping', 'spark', 'bijli', 'load shedding',
-      'बिजली', 'लाइट', 'लाईट', 'स्ट्रीट लाइट', 'स्ट्रीटलाइट', 'बत्ती', 'ट्रांसफार्मर', 'करंट', 'तार', 'अंधेरा', 'अंधार', 'विद्युत'
+      'wire', 'wires', 'pole', 'blackout', 'tripping', 'spark', 'bijli', 'load shedding', 'outage',
+      'बिजली', 'लाइट', 'लाईट', 'स्ट्रीट लाइट', 'स्ट्रीटलाइट', 'बत्ती', 'ट्रांसफार्मर', 'करंट', 'तार', 'अंधेरा', 'अंधार', 'विद्युत',
+      'ਬਿਜਲੀ', 'ਲਾਈਟ', 'ਟ੍ਰਾਂਸਫਾਰਮਰ', 'ବିଦ୍ୟୁତ', 'ବିଜୁଳି', 'மின்சாரம்', 'விளக்கு',
+      'విద్యుత్', 'కరెంట్', 'বিদ্যুৎ', 'વીજળી', 'ವಿದ್ಯುತ್', 'വൈദ്യുതി', 'بجلی', 'ٹرانسفارمر'
     ];
 
     // 3. Roads & Infrastructure Keywords (English + Indic)
     const roadKeywords = [
       'road', 'roads', 'pothole', 'potholes', 'pavement', 'highway', 'bridge', 'flyover', 'street', 'footpath',
       'tar', 'asphalt', 'manhole', 'sadak', 'rasta', 'erosion',
-      'सड़क', 'सडक', 'गड्ढे', 'गड्ढा', 'गड्डा', 'मार्ग', 'पुल', 'रस्ता', 'रास्ता', 'फूटपाथ', 'धंस', 'मरम्मत'
+      'सड़क', 'सडक', 'गड्ढे', 'गड्ढा', 'गड्डा', 'मार्ग', 'पुल', 'रस्ता', 'रास्ता', 'फूटपाथ', 'धंस', 'मरम्मत',
+      'ਸੜਕ', 'ਟੋਏ', 'ਪੁਲ', 'ରାସ୍ତା', 'ସଡ଼କ', 'சாலை', 'குழி', 'రోడ్డు', 'గుంతలు',
+      'রাস্তা', 'গর্ত', 'રસ્તો', 'ખાડા', 'ರಸ್ತೆ', 'ಗುಂಡಿ', 'റോഡ്', 'കുഴി', 'سڑک', 'گڑھے'
     ];
 
     // 4. Sanitation & Waste Management Keywords (English + Indic)
     const sanitationKeywords = [
       'garbage', 'waste', 'trash', 'dump', 'dustbin', 'cleaning', 'sanitation', 'sweeper', 'stench', 'smell',
-      'kachra', 'gandagi', 'overflow',
-      'कचरा', 'गंदगी', 'कूड़ा', 'सफाई', 'कचराकुंडी', 'घाण', 'दुर्गंधी', 'नाली', 'गटर'
+      'kachra', 'gandagi', 'overflow', 'drain',
+      'कचरा', 'गंदगी', 'कूड़ा', 'सफाई', 'कचराकुंडी', 'घाण', 'दुर्गंधी', 'नाली', 'गटर',
+      'ਕੂੜਾ', 'ਗੰਦਗੀ', 'ਸਫਾਈ', 'ଆବର୍ଜନା', 'ଅଳିଆ', 'குப்பை', 'சாக்கடை',
+      'చెత్త', 'డ్రైనేజీ', 'আবর্জনা', 'ময়লা', 'કચરો', 'ಗಲೀಜು', 'ಕಸ', 'മാലിന്യം', 'کوڑا', 'گندگی'
     ];
 
     // 5. Public Health Keywords (English + Indic)
     const healthKeywords = [
       'hospital', 'doctor', 'health', 'clinic', 'medicine', 'dengue', 'malaria', 'ambulance', 'patient', 'fever',
-      'अस्पताल', 'दवाखाना', 'डॉक्टर', 'दवा', 'दवाई', 'स्वास्थ्य', 'आरोग्य', 'मलेरिया', 'डेंग्यू', 'रुग्णालय'
+      'अस्पताल', 'दवाखाना', 'डॉक्टर', 'दवा', 'दवाई', 'स्वास्थ्य', 'आरोग्य', 'मलेरिया', 'डेंग्यू', 'रुग्णालय',
+      'ਹਸਪਤਾਲ', 'ਡਾਕਟਰ', 'ਦਵਾਈ', 'ଡାକ୍ତରଖାନା', 'ଚିକିତ୍ସା', 'மருத்துவமனை', 'ஆஸ்பத்திரி',
+      'ఆసుపత్రి', 'వైద్యుడు', 'হাসপাতাল', 'ডাক্তার', 'હોસ્ಪિટલ', 'ಆಸ್ಪತ್ರೆ', 'ആശുപത്രി', 'ہسپتال', 'ڈاکٹر'
     ];
 
     // 6. Public Transport Keywords (English + Indic)
     const transportKeywords = [
       'bus', 'transport', 'depot', 'traffic', 'metro', 'auto', 'rickshaw', 'conductor', 'driver', 'fare',
-      'बस', 'परिवहन', 'वाहतूक', 'भाडे', 'चालक', 'कंडक्टर', 'डेपो'
+      'बस', 'परिवहन', 'वाहतूक', 'भाडे', 'चालक', 'कंडक्टर', 'डेपो',
+      'ਬੱਸ', 'ਟਰਾਂਸਪੋਰਟ', 'ବସ୍', 'ଯାତାୟାତ', 'பேருந்து', 'பஸ்', 'బస్సు', 'రవాణా', 'বাস', 'પરિવહન', 'ಬಸ್', 'ബസ്', 'بس', 'ٹرانسپورٹ'
+    ];
+
+    // 7. Education Keywords
+    const educationKeywords = [
+      'school', 'college', 'teacher', 'exam', 'education', 'books', 'student', 'shiksha', 'vidyalaya', 'classroom',
+      'स्कूल', 'विद्यालय', 'शिक्षक', 'शिक्षा', 'शाळा', 'ਸਕੂਲ', 'ਅਧਿਆਪਕ', 'ବିଦ୍ୟାଳୟ', 'ସ୍କୁଲ', 'பள்ளி', 'పాఠశాల', 'স্কুল', 'શાળા', 'ಶಾಲೆ', 'സ്കൂൾ', 'اسکول'
+    ];
+
+    // 8. Public Distribution (PDS) Keywords
+    const pdsKeywords = [
+      'ration', 'pds', 'dealer', 'fair price', 'grain', 'wheat', 'rice', 'quota', 'sugar', 'ration card',
+      'राशन', 'अनाज', 'ਰਾਸ਼ਨ', 'ରାସନ', 'ரேஷன்', 'రేషన్', 'রেশন', 'راشن'
+    ];
+
+    // 9. Public Safety Keywords
+    const safetyKeywords = [
+      'police', 'theft', 'safety', 'crime', 'harassment', 'robbery', 'accident', 'patrol', 'suraksha', 'illegal',
+      'पुलिस', 'चोरी', 'सुरक्षा', 'अपराध', 'पोलिस', 'ਪੁਲਿਸ', 'ପୋଲିସ', 'காவல்', 'పోలీసు', 'পুলিশ', 'پولیس'
     ];
 
     const categories = [
@@ -922,6 +955,9 @@ function handleFallback<T>(endpoint: string, options: RequestInit, originalError
       { cat: 'Sanitation & Waste Management', catId: 'c4', dept: 'Municipal Corporation & Sanitation', deptId: 'd4', keywords: sanitationKeywords },
       { cat: 'Public Health', catId: 'c5', dept: 'Department of Health & Family Welfare', deptId: 'd5', keywords: healthKeywords },
       { cat: 'Public Transport', catId: 'c6', dept: 'Department of Transport', deptId: 'd6', keywords: transportKeywords },
+      { cat: 'Education', catId: 'c8', dept: 'Department of School Education', deptId: 'd7', keywords: educationKeywords },
+      { cat: 'Public Distribution', catId: 'c9', dept: 'Food & Civil Supplies Department', deptId: 'd8', keywords: pdsKeywords },
+      { cat: 'Public Safety', catId: 'c10', dept: 'Department of Police & Public Safety', deptId: 'd9', keywords: safetyKeywords },
     ];
 
     let bestScore = 0;
@@ -936,9 +972,17 @@ function handleFallback<T>(endpoint: string, options: RequestInit, originalError
       }
     }
 
-    // Urgency Detection
-    const criticalKeywords = ['danger', 'urgent', 'spark', 'fire', 'accident', 'burst', 'collapse', 'life', 'hazard', 'खतरा', 'दुर्घटना', 'अपघात', 'आग', 'तत्काल', 'तातडीने', 'गंभीर', 'emergency'];
-    const highKeywords = ['days', 'dirty', 'severe', 'frequent', 'broken', 'damage', 'weeks', 'overflow', 'disease', 'हफ्ते', 'दिवस', 'खराब', 'अस्वच्छ', 'धोकादायक', 'अंधेरा'];
+    // Urgency Detection (English + Indic)
+    const criticalKeywords = [
+      'danger', 'urgent', 'spark', 'fire', 'accident', 'burst', 'collapse', 'life', 'hazard', 'emergency',
+      'खतरा', 'दुर्घटना', 'अपघात', 'आग', 'तत्काल', 'तातडीने', 'गंभीर', 'तुरंत',
+      'ਤੁਰੰਤ', 'ਖ਼ਤਰਾ', 'ତୁରନ୍ତ', 'ବିପଦ', 'అత్యవసర', 'உடனடி', 'জরুরি', 'તાત્કાલિક', 'ತುರ್ತು', 'അടിയന്തര', 'فوری'
+    ];
+    const highKeywords = [
+      'days', 'dirty', 'severe', 'frequent', 'broken', 'damage', 'weeks', 'overflow', 'disease',
+      'हफ्ते', 'दिवस', 'खराब', 'अस्वच्छ', 'धोकादायक', 'अंधेरा', 'गंदा', 'दिनों',
+      'ਗੰਦਾ', 'ମଇଳା', 'కలుషిత', 'அசுத்தமான', 'দূষিত', 'گندہ'
+    ];
 
     if (criticalKeywords.some(kw => fullText.includes(kw))) {
       urgency = 'critical';
@@ -948,29 +992,26 @@ function handleFallback<T>(endpoint: string, options: RequestInit, originalError
       confidence = 0.94;
     } else {
       urgency = 'medium';
-      confidence = 0.91;
+      confidence = bestScore >= 1 ? 0.91 : 0.72;
     }
 
     let detectedLang = body.selected_language || 'en';
-    if (!body.selected_language || body.selected_language === 'en') {
-      if (/[\u0A00-\u0A7F]/.test(fullText)) detectedLang = 'pa';
-      else if (/[\u0B00-\u0B7F]/.test(fullText)) detectedLang = 'od';
-      else if (/[\u0C00-\u0C7F]/.test(fullText)) detectedLang = 'te';
-      else if (/[\u0B80-\u0BFF]/.test(fullText)) detectedLang = 'ta';
-      else if (/[\u0A80-\u0AFF]/.test(fullText)) detectedLang = 'gu';
-      else if (/[\u0C80-\u0CFF]/.test(fullText)) detectedLang = 'kn';
-      else if (/[\u0D00-\u0D7F]/.test(fullText)) detectedLang = 'ml';
-      else if (/[\u0980-\u09FF]/.test(fullText)) detectedLang = 'bn';
-      else if (/[\u0600-\u06FF]/.test(fullText)) detectedLang = 'ur';
-      else if (/[\u0900-\u097F]/.test(fullText)) detectedLang = 'hi';
-      else detectedLang = 'en';
-    }
+    if (/[\u0A00-\u0A7F]/.test(fullText)) detectedLang = 'pa';
+    else if (/[\u0B00-\u0B7F]/.test(fullText)) detectedLang = 'od';
+    else if (/[\u0C00-\u0C7F]/.test(fullText)) detectedLang = 'te';
+    else if (/[\u0B80-\u0BFF]/.test(fullText)) detectedLang = 'ta';
+    else if (/[\u0A80-\u0AFF]/.test(fullText)) detectedLang = 'gu';
+    else if (/[\u0C80-\u0CFF]/.test(fullText)) detectedLang = 'kn';
+    else if (/[\u0D00-\u0D7F]/.test(fullText)) detectedLang = 'ml';
+    else if (/[\u0980-\u09FF]/.test(fullText)) detectedLang = body.selected_language === 'as' ? 'as' : 'bn';
+    else if (/[\u0600-\u06FF]/.test(fullText)) detectedLang = 'ur';
+    else if (/[\u0900-\u097F]/.test(fullText)) detectedLang = body.selected_language === 'mr' ? 'mr' : 'hi';
     const langObj = MOCK_LANGUAGES.find(l => l.code === detectedLang) || MOCK_LANGUAGES[0];
 
     const result: AIAnalysisResult = {
       detected_language: detectedLang,
       language_name: langObj.name,
-      translated_text: detectedLang !== 'en' ? `[AI English Translation]: Citizen grievance concerning ${cat.toLowerCase()}: "${body.description}"` : null,
+      translated_text: detectedLang !== 'en' ? `${langObj.name} grievance regarding ${cat} (${urgency.toUpperCase()} priority) routed to ${dept}: "${body.description}"` : null,
       suggested_category: cat,
       suggested_category_id: catId,
       suggested_department: dept,
@@ -978,12 +1019,26 @@ function handleFallback<T>(endpoint: string, options: RequestInit, originalError
       suggested_urgency: urgency,
       summary: `Citizen reported: ${body.title || 'Civic grievance'}. Recommended routing to ${dept} (${cat}) with ${urgency.toUpperCase()} urgency priority.`,
       confidence,
-      reasoning_summary: `Strong semantic correlation with ${cat} domain terminology and ${urgency.toUpperCase()} SLA urgency indicators.`,
-      requires_human_review: false,
+      reasoning_summary: bestScore >= 1
+        ? `Strong semantic correlation (${bestScore} keyword signals) with ${cat} domain and ${urgency.toUpperCase()} SLA urgency.`
+        : `General civic grievance routed to ${dept} for departmental review.`,
+      requires_human_review: bestScore === 0,
       provider: 'sarvam_ai_fallback',
       model: 'indic-grievance-classifier-v2'
     };
     return result as unknown as T;
+  }
+
+  // AI Translate fallback
+  if (endpoint === '/ai/translate' && options.method === 'POST') {
+    const body = JSON.parse((options.body as string) || '{}');
+    const src = body.source_language || 'hi';
+    return {
+      source_language: src,
+      target_language: body.target_language || 'en',
+      translated_text: src === 'en' ? body.text : `[Translated from ${src.toUpperCase()}]: ${body.text || ''}`,
+      provider: 'sarvam_ai_fallback',
+    } as unknown as T;
   }
 
   // Create Complaint

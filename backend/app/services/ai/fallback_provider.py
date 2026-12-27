@@ -162,51 +162,72 @@ class LocalFallbackAIProvider(BaseAIProvider):
     ) -> Dict[str, Any]:
         combined_text = f"{title} {description}".lower()
 
-        # Keyword mapping for categories
+        # Keyword mapping for categories (English, Romanized, and Indic scripts)
         category_rules = [
             ("Water Supply", [
-                "water", "paani", "pani", "jal", "leak", "pipe", "pipeline", "tap",
-                "drinking water", "supply", "borewell", "contamination", "pressure"
+                "water", "paani", "pani", "jal", "leak", "leakage", "pipe", "pipeline", "tap",
+                "drinking water", "supply", "borewell", "contamination", "pressure", "dirty water",
+                "पानी", "पाणी", "पाइपलाइन", "पाईपलाईन", "पेयजल", "नल", "जल", "गळती", "पीने",
+                "ਪਾਣੀ", "ਪਾਈਪ", "ਪੀਣ", "ପାଣି", "ପାଇପ", "ଜଳ", "நீர்", "குடிநீர்", "குழாய்",
+                "నీరు", "తాగునీటి", "పైప్", "জল", "পানীয়", "পাইপ", "પાણી", "પીવાના",
+                "ನೀರು", "ಕುಡಿಯುವ", "വെള്ളം", "കുടിവെള്ള", "پانی", "پائپ"
             ]),
             ("Electricity", [
-                "electricity", "power", "bijli", "voltage", "current", "transformer",
-                "pole", "wire", "blackout", "meter", "load shedding", "spark", "cable"
+                "electricity", "power", "bijli", "voltage", "current", "transformer", "outage",
+                "pole", "wire", "blackout", "meter", "load shedding", "spark", "cable", "streetlight",
+                "बिजली", "लाइट", "लाईट", "ट्रांसफार्मर", "करंट", "तार", "विद्युत", "अंधेरा",
+                "ਬਿਜਲੀ", "ਲਾਈਟ", "ਟ੍ਰਾਂਸਫਾਰਮਰ", "ବିଦ୍ୟୁତ", "ବିଜୁଳି", "மின்சாரம்", "விளக்கு",
+                "విద్యుత్", "కరెంట్", "বিদ্যুৎ", "વીજળી", "ವಿದ್ಯುತ್", "വൈദ്യുതി", "بجلی", "ٹرانسفارمر"
             ]),
             ("Roads & Infrastructure", [
-                "road", "pothole", "sadak", "gaddha", "bridge", "street", "footpath",
-                "traffic light", "highway", "culvert", "divider", "pavement", "tarmac"
+                "road", "pothole", "potholes", "sadak", "gaddha", "bridge", "street", "footpath",
+                "traffic light", "highway", "culvert", "divider", "pavement", "tarmac", "asphalt",
+                "सड़क", "सडक", "गड्ढे", "गड्ढा", "पुल", "रस्ता", "रास्ता", "फूटपाथ",
+                "ਸੜਕ", "ਟੋਏ", "ਪੁਲ", "ରାସ୍ତା", "ସଡ଼କ", "சாலை", "குழி", "రోడ్డు", "గుంతలు",
+                "রাস্তা", "গর্ত", "રસ્તો", "ખાડા", "ರಸ್ತೆ", "ಗುಂಡಿ", "റോഡ്", "കുഴി", "سڑک", "گڑھے"
             ]),
             ("Sanitation & Waste Management", [
-                "garbage", "trash", "kachra", "drain", "naali", "sewer", "sewage",
-                "dump", "safai", "dustbin", "waste", "stagnant", "filth", "cleanliness"
+                "garbage", "trash", "kachra", "drain", "naali", "sewer", "sewage", "stench",
+                "dump", "safai", "dustbin", "waste", "stagnant", "filth", "cleanliness", "sweeper",
+                "कचरा", "गंदगी", "कूड़ा", "सफाई", "नाली", "गटर", "घाण", "दुर्गंधी",
+                "ਕੂੜਾ", "ਗੰਦਗੀ", "ਸਫਾਈ", "ଆବର୍ଜନା", "ଅଳିଆ", "குப்பை", "சாக்கடை",
+                "చెత్త", "డ్రైనేజీ", "আবর্জনা", "ময়লা", "કચરો", "ಗಲೀಜು", "ಕಸ", "മാലിന്യം", "کوڑا", "گندگی"
             ]),
             ("Public Health", [
                 "hospital", "doctor", "medicine", "clinic", "health", "dawa", "swasthya",
-                "ambulance", "dengue", "malaria", "nurse", "patient", "epidemic"
+                "ambulance", "dengue", "malaria", "nurse", "patient", "epidemic", "fever",
+                "अस्पताल", "दवाखाना", "डॉक्टर", "दवा", "स्वास्थ्य", "आरोग्य", "मलेरिया", "डेंग्यू",
+                "ਹਸਪਤਾਲ", "ਡਾਕਟਰ", "ਦਵਾਈ", "ଡାକ୍ତରଖାନା", "ଚିକିତ୍ସା", "மருத்துவமனை", "ஆஸ்பத்திரி",
+                "ఆసుపత్రి", "వైద్యుడు", "হাসপাতাল", "ডাক্তার", "હોસ્પિટલ", "ಆಸ್ಪತ್ರೆ", "ആശുപത്രി", "ہسپتال", "ڈاکٹر"
             ]),
             ("Public Transport", [
                 "bus", "transport", "metro", "auto", "train", "route", "ticket",
-                "depot", "fare", "commute", "station", "stop"
+                "depot", "fare", "commute", "station", "stop", "bus stand",
+                "बस", "परिवहन", "वाहतूक", "भाडे", "स्टेशन", "ਬੱਸ", "ਟਰਾਂਸਪੋਰਟ", "ବସ୍", "ଯାତାୟାତ",
+                "பேருந்து", "பஸ்", "బస్సు", "రవాణా", "বাস", "પરિવહન", "ಬಸ್", "ബസ്", "بس", "ٹرانسپورٹ"
             ]),
             ("Education", [
                 "school", "college", "teacher", "exam", "education", "books",
-                "student", "shiksha", "vidyalaya", "midday meal", "classroom"
+                "student", "shiksha", "vidyalaya", "midday meal", "classroom",
+                "स्कूल", "विद्यालय", "शिक्षक", "शिक्षा", "शाळा", "ਸਕੂਲ", "ਅਧਿਆਪਕ",
+                "ବିଦ୍ୟାଳୟ", "ସ୍କୁଲ", "பள்ளி", "பாடசாலை", "పాఠశాల", "బడి", "স্কুল", "શાળા", "ಶಾಲೆ", "സ്കൂൾ", "اسکول"
             ]),
             ("Municipal Services", [
-                "stray", "dog", "park", "street light", "light", "tree", "garden",
+                "stray", "dog", "park", "street light", "tree", "garden",
                 "birth certificate", "death certificate", "property tax", "encroachment"
             ]),
             ("Public Distribution", [
                 "ration", "pds", "dealer", "fair price", "grain", "wheat", "rice",
-                "quota", "sugar", "kerosene", "card"
+                "quota", "sugar", "kerosene", "ration card", "राशन", "अनाज", "ਰਾਸ਼ਨ", "ରାସନ", "ரேஷன்", "రేషన్", "রেশন", "راشن"
             ]),
             ("Public Safety", [
                 "police", "theft", "safety", "crime", "harassment", "robbery",
-                "accident", "emergency", "patrol", "suraksha", "illegal"
+                "accident", "emergency", "patrol", "suraksha", "illegal",
+                "पुलिस", "चोरी", "सुरक्षा", "अपराध", "पोलिस", "ਪੁਲਿਸ", "ପୋଲିସ", "காவல்", "పోలీసు", "পুলিশ", "پولیس"
             ]),
             ("Revenue & Land Records", [
                 "land", "patta", "khata", "registry", "mutation", "tehsildar",
-                "survey", "demarcation", "revenue"
+                "survey", "demarcation", "revenue", "जमीन", "तहसील", "सातबारा", "ਜ਼ਮੀਨ", "ଜମି"
             ]),
         ]
 
@@ -235,14 +256,17 @@ class LocalFallbackAIProvider(BaseAIProvider):
         matched_cat_obj = next((c for c in available_categories if c["name"] == matched_category_name), None)
         cat_id = matched_cat_obj["id"] if matched_cat_obj else None
 
-        # Urgency estimation
+        # Urgency estimation (English + Indic)
         critical_keywords = [
             "urgent", "accident", "danger", "fire", "hospital emergency", "electric shock",
-            "collapse", "toxic", "flood", "sparking", "life threatening", "death"
+            "collapse", "toxic", "flood", "sparking", "life threatening", "death", "burst",
+            "खतरा", "दुर्घटना", "अपघात", "आग", "तत्काल", "तातडीने", "गंभीर", "तुरंत",
+            "ਤੁਰੰਤ", "ਖ਼ਤਰਾ", "ତୁରନ୍ତ", "ବିପଦ", "అత్యవసర", "உடனடி", "জরুরি", "તાત્કાલિક", "ತುರ್ತು", "അടിയന്തര", "فوری"
         ]
         high_keywords = [
             "overflowing", "broken", "blocked", "contaminated", "no water for", "serious",
-            "darkness", "exposed wire", "damaged", "severe", "3 days", "4 days", "week"
+            "darkness", "exposed wire", "damaged", "severe", "3 days", "4 days", "week",
+            "दिनों", "दिवस", "गंदा", "अस्वच्छ", "अंधेरा", "ਗੰਦਾ", "ମଇଳା", "కలుషిత", "அசுத்தமான", "দূষিত", "گندہ"
         ]
         low_keywords = ["inquiry", "clarification", "reissue", "request form", "suggestion"]
 
