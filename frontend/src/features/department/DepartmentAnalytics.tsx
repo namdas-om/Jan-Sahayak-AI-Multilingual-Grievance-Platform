@@ -63,13 +63,13 @@ export const DepartmentAnalytics: React.FC = () => {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-surface p-5 rounded-2xl border border-govborder shadow-sm space-y-1">
           <span className="text-xs font-semibold text-mutedtext">Total Case Intake</span>
-          <div className="text-2xl font-black text-navy-800">{data?.total_assigned || 48}</div>
+          <div className="text-2xl font-black text-navy-800">{data?.total_assigned ?? 0}</div>
           <span className="text-[10px] text-slate-400">Recorded cases</span>
         </div>
 
         <div className="bg-surface p-5 rounded-2xl border border-govborder shadow-sm space-y-1">
           <span className="text-xs font-semibold text-mutedtext">Resolution Rate</span>
-          <div className="text-2xl font-black text-emerald-600">{data?.resolution_rate_percent || 72.4}%</div>
+          <div className="text-2xl font-black text-emerald-600">{data?.resolution_rate_percent ?? 0}%</div>
           <span className="text-[10px] text-slate-400">Within target window</span>
         </div>
 
@@ -81,7 +81,7 @@ export const DepartmentAnalytics: React.FC = () => {
 
         <div className="bg-surface p-5 rounded-2xl border border-govborder shadow-sm space-y-1">
           <span className="text-xs font-semibold text-mutedtext">Escalated to Head</span>
-          <div className="text-2xl font-black text-red-600">{data?.escalated || 2}</div>
+          <div className="text-2xl font-black text-red-600">{data?.escalated ?? 0}</div>
           <span className="text-[10px] text-slate-400">Supervisory intervention</span>
         </div>
       </div>

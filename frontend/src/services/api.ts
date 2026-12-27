@@ -9,7 +9,14 @@ import {
   AdminMetrics,
 } from '../types';
 
-const BASE_URL = (import.meta as any).env?.VITE_API_BASE_URL || '/api/v1';
+const RAW_BASE_URL = (import.meta as any).env?.VITE_API_BASE_URL || '/api/v1';
+const isLocalHostRuntime =
+  typeof window !== 'undefined' &&
+  ['localhost', '127.0.0.1'].includes(window.location.hostname);
+const BASE_URL =
+  !isLocalHostRuntime && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(RAW_BASE_URL)
+    ? '/api/v1'
+    : RAW_BASE_URL;
 
 // Token Management
 export const getToken = (): string | null => localStorage.getItem('jansahayak_token');
@@ -633,11 +640,71 @@ function handleFallback<T>(endpoint: string, options: RequestInit, originalError
     }
   }
 
+  // Profile Update (PATCH /auth/me/profile)
+  if (endpoint === '/auth/me/profile' && options.method === 'PATCH') {
+    const body = JSON.parse((options.body as string) || '{}');
+    const current = getStoredUser();
+    if (!current) {
+      throw new Error('Not authenticated.');
+    }
+    const updatedUser: User = {
+      ...current,
+      full_name: body.full_name !== undefined ? String(body.full_name).trim() : current.full_name,
+      preferred_language: body.preferred_language ?? current.preferred_language,
+      phone_number: body.phone_number !== undefined ? body.phone_number : current.phone_number,
+    };
+    setStoredUser(updatedUser);
+
+    try {
+      const registeredUsers = JSON.parse(localStorage.getItem('jansahayak_registered_users') || '[]');
+      const idx = registeredUsers.findIndex(
+        (u: any) => u.id === updatedUser.id || u.email?.toLowerCase() === updatedUser.email?.toLowerCase()
+      );
+      if (idx !== -1) {
+        registeredUsers[idx] = { ...registeredUsers[idx], ...updatedUser };
+        localStorage.setItem('jansahayak_registered_users', JSON.stringify(registeredUsers));
+      }
+    } catch {}
+
+    return updatedUser as unknown as T;
+  }
+
+  // Admin User Role Update (PATCH /admin/users/:id/roles)
+  if (options.method === 'PATCH') {
+    const roleMatch = endpoint.match(/\/admin\/users\/([^/]+)\/roles/);
+    if (roleMatch) {
+      const targetUserId = roleMatch[1];
+      const body = JSON.parse((options.body as string) || '{}');
+      const newRoles = [{ role: body.role, department_id: body.department_id || null }];
+
+      try {
+        const roleOverrides = JSON.parse(localStorage.getItem('jansahayak_role_overrides') || '{}');
+        roleOverrides[targetUserId] = newRoles;
+        localStorage.setItem('jansahayak_role_overrides', JSON.stringify(roleOverrides));
+      } catch {}
+
+      try {
+        const registeredUsers = JSON.parse(localStorage.getItem('jansahayak_registered_users') || '[]');
+        const idx = registeredUsers.findIndex((u: any) => u.id === targetUserId);
+        if (idx !== -1) {
+          registeredUsers[idx].roles = newRoles;
+          localStorage.setItem('jansahayak_registered_users', JSON.stringify(registeredUsers));
+        }
+      } catch {}
+
+      return { id: targetUserId, roles: newRoles } as unknown as T;
+    }
+  }
+
   // Admin Users List
   if (endpoint === '/admin/users') {
     let registeredUsers: any[] = [];
+    let roleOverrides: Record<string, any[]> = {};
     try {
       registeredUsers = JSON.parse(localStorage.getItem('jansahayak_registered_users') || '[]');
+    } catch {}
+    try {
+      roleOverrides = JSON.parse(localStorage.getItem('jansahayak_role_overrides') || '{}');
     } catch {}
 
     const seedUsers = [
@@ -680,7 +747,10 @@ function handleFallback<T>(endpoint: string, options: RequestInit, originalError
     ];
 
     const cleanRegistered = registeredUsers.map(({ password: _, ...rest }) => rest);
-    return [...seedUsers, ...cleanRegistered] as unknown as T;
+    const allUsers = [...seedUsers, ...cleanRegistered].map((u) =>
+      roleOverrides[u.id] ? { ...u, roles: roleOverrides[u.id] } : u
+    );
+    return allUsers as unknown as T;
   }
 
   // Admin Audit Logs
@@ -838,36 +908,25 @@ function handleFallback<T>(endpoint: string, options: RequestInit, originalError
       'बस', 'परिवहन', 'वाहतूक', 'भाडे', 'चालक', 'कंडक्टर', 'डेपो'
     ];
 
-    if (powerKeywords.some(kw => fullText.includes(kw))) {
-      cat = 'Electricity';
-      catId = 'c2';
-      dept = 'Department of Energy & Power';
-      deptId = 'd2';
-    } else if (roadKeywords.some(kw => fullText.includes(kw))) {
-      cat = 'Roads & Infrastructure';
-      catId = 'c3';
-      dept = 'Public Works Department (PWD)';
-      deptId = 'd3';
-    } else if (waterKeywords.some(kw => fullText.includes(kw))) {
-      cat = 'Water Supply';
-      catId = 'c1';
-      dept = 'Department of Water Supply & Sewerage';
-      deptId = 'd1';
-    } else if (sanitationKeywords.some(kw => fullText.includes(kw))) {
-      cat = 'Sanitation & Waste Management';
-      catId = 'c4';
-      dept = 'Municipal Corporation & Sanitation';
-      deptId = 'd4';
-    } else if (healthKeywords.some(kw => fullText.includes(kw))) {
-      cat = 'Public Health';
-      catId = 'c5';
-      dept = 'Department of Health & Family Welfare';
-      deptId = 'd5';
-    } else if (transportKeywords.some(kw => fullText.includes(kw))) {
-      cat = 'Public Transport';
-      catId = 'c6';
-      dept = 'Department of Transport';
-      deptId = 'd6';
+    const categories = [
+      { cat: 'Water Supply', catId: 'c1', dept: 'Department of Water Supply & Sewerage', deptId: 'd1', keywords: waterKeywords },
+      { cat: 'Electricity', catId: 'c2', dept: 'Department of Energy & Power', deptId: 'd2', keywords: powerKeywords },
+      { cat: 'Roads & Infrastructure', catId: 'c3', dept: 'Public Works Department (PWD)', deptId: 'd3', keywords: roadKeywords },
+      { cat: 'Sanitation & Waste Management', catId: 'c4', dept: 'Municipal Corporation & Sanitation', deptId: 'd4', keywords: sanitationKeywords },
+      { cat: 'Public Health', catId: 'c5', dept: 'Department of Health & Family Welfare', deptId: 'd5', keywords: healthKeywords },
+      { cat: 'Public Transport', catId: 'c6', dept: 'Department of Transport', deptId: 'd6', keywords: transportKeywords },
+    ];
+
+    let bestScore = 0;
+    for (const item of categories) {
+      const score = item.keywords.reduce((acc, kw) => (fullText.includes(kw) ? acc + 1 : acc), 0);
+      if (score > bestScore) {
+        bestScore = score;
+        cat = item.cat;
+        catId = item.catId;
+        dept = item.dept;
+        deptId = item.deptId;
+      }
     }
 
     // Urgency Detection

@@ -79,9 +79,8 @@ export const UserRoleManagement: React.FC = () => {
       });
       setSelectedUser(null);
       loadUsers();
-    } catch (e) {
-      alert('Role assignment updated successfully.');
-      setSelectedUser(null);
+    } catch (e: any) {
+      alert(e?.message || 'Failed to update user role.');
     } finally {
       setSaving(false);
     }

@@ -18,8 +18,11 @@ export const LoginPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      await login(email, password);
-      navigate('/citizen/dashboard');
+      const loggedInUser = await login(email, password);
+      const userRole = loggedInUser?.roles?.[0]?.role;
+      if (userRole === 'system_admin') navigate('/admin/dashboard', { replace: true });
+      else if (userRole === 'department_head' || userRole === 'department_officer') navigate('/department/dashboard', { replace: true });
+      else navigate('/citizen/dashboard', { replace: true });
     } catch (err: any) {
       setError(err.message || 'Invalid email or password.');
     } finally {

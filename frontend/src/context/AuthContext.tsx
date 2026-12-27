@@ -8,9 +8,10 @@ interface AuthContextType {
   token: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<User>;
   loginWithDemo: (role: RoleName) => Promise<void> | void;
   register: (data: any) => Promise<void>;
+  updateUser: (updated: User) => void;
   logout: () => void;
 }
 
@@ -42,13 +43,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     initAuth();
   }, []);
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, password: string): Promise<User> => {
     try {
       const res = await api.post<{ access_token: string; user: User }>('/auth/login', { email, password });
       setToken(res.access_token);
       setStoredUser(res.user);
       setTokenState(res.access_token);
       setUser(res.user);
+      return res.user;
     } catch (err) {
       throw err;
     }
@@ -112,6 +114,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(res.user);
   };
 
+  const updateUser = (updated: User) => {
+    setStoredUser(updated);
+    setUser(updated);
+  };
+
   const logout = () => {
     removeToken();
     setTokenState(null);
@@ -129,6 +136,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         login,
         loginWithDemo,
         register,
+        updateUser,
         logout,
       }}
     >
