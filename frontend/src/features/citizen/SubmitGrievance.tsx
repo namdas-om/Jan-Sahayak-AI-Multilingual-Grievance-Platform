@@ -336,12 +336,12 @@ export const SubmitGrievance: React.FC = () => {
   const handleAiTranscribeRecording = async () => {
     setIsTranscribingAudio(true);
     try {
-      if (audioBlobRef.current && typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+      if (recordedBlob && typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname)) {
         try {
           const token = localStorage.getItem('jansahayak_token');
           const base = (import.meta as any).env?.VITE_API_BASE_URL || '/api/v1';
           const formData = new FormData();
-          formData.append('audio', audioBlobRef.current, 'grievance.webm');
+          formData.append('audio', recordedBlob, 'grievance.webm');
           formData.append('language_code', selectedLanguage || 'hi');
           const res = await fetch(`${base}/ai/transcribe`, {
             method: 'POST',
