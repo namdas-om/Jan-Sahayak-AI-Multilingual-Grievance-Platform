@@ -22,4 +22,4 @@ services:
       - key: SARVAM_API_KEY
         sync: false
       - key: CORS_ORIGINS
-        value: '["https://jansahayak.vercel.app"]'
+        value: '["https://jansahayak-portal.vercel.app","https://jan-sahayak-five.vercel.app","http://localhost:5173"]'
