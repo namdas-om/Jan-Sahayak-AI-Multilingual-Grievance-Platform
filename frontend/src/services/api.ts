@@ -951,7 +951,20 @@ function handleFallback<T>(endpoint: string, options: RequestInit, originalError
       confidence = 0.91;
     }
 
-    const detectedLang = (body.selected_language && body.selected_language !== 'en') ? body.selected_language : (fullText.match(/[\u0900-\u097F]/) ? 'hi' : 'en');
+    let detectedLang = body.selected_language || 'en';
+    if (!body.selected_language || body.selected_language === 'en') {
+      if (/[\u0A00-\u0A7F]/.test(fullText)) detectedLang = 'pa';
+      else if (/[\u0B00-\u0B7F]/.test(fullText)) detectedLang = 'od';
+      else if (/[\u0C00-\u0C7F]/.test(fullText)) detectedLang = 'te';
+      else if (/[\u0B80-\u0BFF]/.test(fullText)) detectedLang = 'ta';
+      else if (/[\u0A80-\u0AFF]/.test(fullText)) detectedLang = 'gu';
+      else if (/[\u0C80-\u0CFF]/.test(fullText)) detectedLang = 'kn';
+      else if (/[\u0D00-\u0D7F]/.test(fullText)) detectedLang = 'ml';
+      else if (/[\u0980-\u09FF]/.test(fullText)) detectedLang = 'bn';
+      else if (/[\u0600-\u06FF]/.test(fullText)) detectedLang = 'ur';
+      else if (/[\u0900-\u097F]/.test(fullText)) detectedLang = 'hi';
+      else detectedLang = 'en';
+    }
     const langObj = MOCK_LANGUAGES.find(l => l.code === detectedLang) || MOCK_LANGUAGES[0];
 
     const result: AIAnalysisResult = {

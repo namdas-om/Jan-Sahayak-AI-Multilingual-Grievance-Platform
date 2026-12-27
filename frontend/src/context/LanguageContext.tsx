@@ -20,12 +20,14 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const setLanguage = (code: string) => {
     setCurrentLanguage(code);
     localStorage.setItem('jansahayak_lang', code);
-    // Set document lang attribute for accessibility
+    // Set document lang & direction attributes for accessibility
     document.documentElement.lang = code;
+    document.documentElement.dir = code === 'ur' ? 'rtl' : 'ltr';
   };
 
   useEffect(() => {
     document.documentElement.lang = currentLanguage;
+    document.documentElement.dir = currentLanguage === 'ur' ? 'rtl' : 'ltr';
   }, [currentLanguage]);
 
   const t = (key: keyof TranslationDict | string): string => {
