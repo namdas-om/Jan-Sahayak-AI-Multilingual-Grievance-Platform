@@ -27,24 +27,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     const initAuth = async () => {
-      // Handle Supabase Google OAuth redirect hash (#access_token=...)
-      if (typeof window !== 'undefined' && window.location.hash.includes('access_token=')) {
-        const hashParams = new URLSearchParams(window.location.hash.substring(1));
-        const supaToken = hashParams.get('access_token');
-        if (supaToken) {
-          try {
-            const res = await api.post<{ access_token: string; user: User }>('/auth/google', {
-              supabase_access_token: supaToken,
-            });
-            setToken(res.access_token);
-            setStoredUser(res.user);
-            setTokenState(res.access_token);
-            setUser(res.user);
-            window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
-            setIsLoading(false);
-            return;
-          } catch (oauthErr) {
-            console.error('Google OAuth callback failed:', oauthErr);
+      // Surface any OAuth error returned by Supabase in hash or query string
+      if (typeof window !== 'undefined') {
+        const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        const searchParams = new URLSearchParams(window.location.search);
+        const oauthErrDesc = hashParams.get('error_description') || searchParams.get('error_description');
+        if (oauthErrDesc) {
+          sessionStorage.setItem('oauth_error', oauthErrDesc);
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+
+        // Handle Supabase Google OAuth redirect hash (#access_token=...)
+        if (window.location.hash.includes('access_token=')) {
+          const supaToken = hashParams.get('access_token');
+          if (supaToken) {
+            try {
+              const res = await api.post<{ access_token: string; user: User }>('/auth/google', {
+                supabase_access_token: supaToken,
+              });
+              setToken(res.access_token);
+              setStoredUser(res.user);
+              setTokenState(res.access_token);
+              setUser(res.user);
+              sessionStorage.removeItem('oauth_error');
+              window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+              setIsLoading(false);
+              return;
+            } catch (oauthErr: any) {
+              console.error('Google OAuth callback failed:', oauthErr);
+              sessionStorage.setItem('oauth_error', oauthErr?.message || 'Google sign-in failed. Please try again.');
+              window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+            }
           }
         }
       }
