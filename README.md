@@ -9,7 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
 
 > **Repository**: [https://github.com/namdas-om/Jan-Sahayak-AI-Multilingual-Grievance-Platform](https://github.com/namdas-om/Jan-Sahayak-AI-Multilingual-Grievance-Platform)  
-> **Documentation**: [DEPLOYMENT.md](DEPLOYMENT.md) | **API Docs**: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+> **Documentation**: [DEPLOYMENT.md](DEPLOYMENT.md) | **API Docs**: [http://127.0.0.1:8001/docs](http://127.0.0.1:8001/docs)
 
 ---
 
@@ -533,43 +533,48 @@ cp backend/.env.example backend/.env
 
 ---
 
-### Step 3: Start the Backend Server (Terminal 1)
+### Step 3: Start Locally with One Command (Recommended)
 
-**On Windows (PowerShell):**
-```powershell
-# 1. Install backend dependencies
-pip install -r "backend\requirements.txt"
-
-# 2. Set PYTHONPATH and launch FastAPI
-$env:PYTHONPATH = "backend"
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+After installing dependencies once:
+```bash
+pip install -r backend/requirements.txt
+npm --prefix frontend install
 ```
 
-**On macOS / Linux:**
+Run both the backend API (`http://127.0.0.1:8001`) and frontend (`http://localhost:5173`) together from the project root:
 ```bash
-# 1. Install backend dependencies
-pip install -r backend/requirements.txt
+npm run dev
+```
+*(or `npm start`)*
 
-# 2. Set PYTHONPATH and launch FastAPI
-PYTHONPATH=backend python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+> Use `BACKEND_PORT` / `FRONTEND_PORT` environment variables if you ever need to override the default ports (`8001` and `5173`).
+
+### Alternative: Run Backend & Frontend Separately
+
+**Terminal 1 — Backend (PowerShell):**
+```powershell
+$env:PYTHONPATH = "backend"
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload
+```
+
+**Terminal 1 — Backend (Command Prompt / CMD):**
+```cmd
+set PYTHONPATH=backend
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload
+```
+
+**Terminal 1 — Backend (macOS / Linux):**
+```bash
+PYTHONPATH=backend python3 -m uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload
 ```
 
 ✅ **Backend running at:**
-* Health Check: [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health)
-* Interactive Swagger Docs: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+* Health Check: [http://127.0.0.1:8001/health](http://127.0.0.1:8001/health)
+* Interactive Swagger Docs: [http://127.0.0.1:8001/docs](http://127.0.0.1:8001/docs)
 
----
-
-### Step 4: Start the Frontend Client (Terminal 2)
-
-Open a **second** terminal window:
+**Terminal 2 — Frontend:**
 ```bash
 cd frontend
-
-# 1. Install frontend packages (first run only)
-npm install
-
-# 2. Launch Vite development server
 npm run dev
 ```
 
