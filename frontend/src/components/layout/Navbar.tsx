@@ -66,43 +66,41 @@ export const Navbar: React.FC = () => {
           </div>
         </Link>
 
-        {/* Desktop Nav Links (shown when signed in) */}
-        {isAuthenticated && (
-          <div className="hidden md:flex items-center gap-6 text-sm font-medium">
-            <Link
-              to="/how-it-works"
-              className={`transition-colors hover:text-govblue-500 ${
-                location.pathname === '/how-it-works' ? 'text-white font-semibold' : 'text-slate-300'
-              }`}
-            >
-              {t('howItWorks')}
-            </Link>
-            <Link
-              to="/languages"
-              className={`transition-colors hover:text-govblue-500 ${
-                location.pathname === '/languages' ? 'text-white font-semibold' : 'text-slate-300'
-              }`}
-            >
-              {t('languages')}
-            </Link>
-            <Link
-              to="/about"
-              className={`transition-colors hover:text-govblue-500 ${
-                location.pathname === '/about' ? 'text-white font-semibold' : 'text-slate-300'
-              }`}
-            >
-              {t('about')}
-            </Link>
-            <Link
-              to="/help"
-              className={`transition-colors hover:text-govblue-500 ${
-                location.pathname === '/help' ? 'text-white font-semibold' : 'text-slate-300'
-              }`}
-            >
-              {t('help')}
-            </Link>
-          </div>
-        )}
+        {/* Desktop Nav Links */}
+        <div className="hidden md:flex items-center gap-6 text-sm font-medium">
+          <Link
+            to="/how-it-works"
+            className={`transition-colors hover:text-govblue-500 ${
+              location.pathname === '/how-it-works' ? 'text-white font-semibold' : 'text-slate-300'
+            }`}
+          >
+            {t('howItWorks')}
+          </Link>
+          <Link
+            to="/languages"
+            className={`transition-colors hover:text-govblue-500 ${
+              location.pathname === '/languages' ? 'text-white font-semibold' : 'text-slate-300'
+            }`}
+          >
+            {t('languages')}
+          </Link>
+          <Link
+            to="/about"
+            className={`transition-colors hover:text-govblue-500 ${
+              location.pathname === '/about' ? 'text-white font-semibold' : 'text-slate-300'
+            }`}
+          >
+            {t('about')}
+          </Link>
+          <Link
+            to="/help"
+            className={`transition-colors hover:text-govblue-500 ${
+              location.pathname === '/help' ? 'text-white font-semibold' : 'text-slate-300'
+            }`}
+          >
+            {t('help')}
+          </Link>
+        </div>
 
         {/* Right Action Bar */}
         <div className="hidden md:flex items-center gap-3">

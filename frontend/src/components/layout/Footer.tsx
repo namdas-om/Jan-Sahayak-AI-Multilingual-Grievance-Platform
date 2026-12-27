@@ -60,10 +60,10 @@ export const Footer: React.FC = () => {
                 <Link to="/track" className="hover:text-white transition-colors">{t('trackComplaint')}</Link>
               </li>
               <li>
-                <Link to="/department/dashboard" className="hover:text-white transition-colors">{t('departmentDashboard')}</Link>
+                <Link to="/login" className="hover:text-white transition-colors">{t('login')}</Link>
               </li>
               <li>
-                <Link to="/admin/dashboard" className="hover:text-white transition-colors">{t('adminDashboard')}</Link>
+                <Link to="/register" className="hover:text-white transition-colors">{t('register')}</Link>
               </li>
             </ul>
           </div>
