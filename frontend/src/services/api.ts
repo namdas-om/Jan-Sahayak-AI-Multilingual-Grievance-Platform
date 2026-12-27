@@ -412,9 +412,16 @@ function handleFallback<T>(endpoint: string, options: RequestInit, originalError
   if (endpoint.startsWith('/complaints') && (!options.method || options.method === 'GET')) {
     const singleMatch = endpoint.match(/\/complaints\/([^\/?]+)/);
     if (singleMatch && singleMatch[1] && singleMatch[1] !== 'track') {
-      const c = localComplaintsStore.find(x => x.id === singleMatch[1] || x.ticket_id === singleMatch[1]);
-      if (c) return c as unknown as T;
-      return localComplaintsStore[0] as unknown as T;
+      const c = localComplaintsStore.find(x => x.id === singleMatch[1] || x.ticket_id === singleMatch[1]) || localComplaintsStore[0];
+      const currentUser = getStoredUser();
+      const userRole = currentUser?.roles?.[0]?.role;
+      if (userRole === 'citizen' && c?.comments) {
+        return {
+          ...c,
+          comments: c.comments.filter((cm) => cm.visibility !== 'internal'),
+        } as unknown as T;
+      }
+      return c as unknown as T;
     }
 
     const currentUser = getStoredUser();

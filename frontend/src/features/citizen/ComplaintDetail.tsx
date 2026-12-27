@@ -257,10 +257,12 @@ export const ComplaintDetail: React.FC = () => {
           <div className="bg-surface rounded-2xl p-6 border border-govborder shadow-sm space-y-4">
             <h3 className="text-sm font-bold text-navy-800">Department Communication Updates</h3>
             <div className="space-y-3">
-              {(complaint.comments || []).length === 0 ? (
+              {(complaint.comments || []).filter((c) => c.visibility !== 'internal').length === 0 ? (
                 <p className="text-xs text-mutedtext italic">No updates posted yet.</p>
               ) : (
-                complaint.comments?.map((c) => (
+                (complaint.comments || [])
+                  .filter((c) => c.visibility !== 'internal')
+                  .map((c) => (
                   <div key={c.id} className="p-3.5 rounded-xl bg-slate-50 border border-govborder space-y-1">
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="font-bold text-navy-800">{c.author_name || 'Department Officer'}</span>
