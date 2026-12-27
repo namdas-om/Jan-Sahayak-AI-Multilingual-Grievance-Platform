@@ -1,27 +1,23 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React from 'react';
+import { Link } from 'react-router-dom';
 import {
-  Search,
-  Mic,
-  Languages,
-  ChevronRight,
-  FileCheck,
-  HelpCircle,
   UserPlus,
   LogIn,
+  LayoutDashboard,
+  Languages,
+  ChevronRight,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useAuth } from '../../context/AuthContext';
 
 export const LandingPage: React.FC = () => {
   const { t, availableLanguages } = useLanguage();
-  const [trackTicketInput, setTrackTicketInput] = useState('');
-  const navigate = useNavigate();
+  const { isAuthenticated, role } = useAuth();
 
-  const handleTrackSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (trackTicketInput.trim()) {
-      navigate(`/track?ticket=${encodeURIComponent(trackTicketInput.trim().toUpperCase())}`);
-    }
+  const getDashboardPath = () => {
+    if (role === 'system_admin') return '/admin/dashboard';
+    if (role === 'department_head' || role === 'department_officer') return '/department/dashboard';
+    return '/citizen/dashboard';
   };
 
   const steps = [
@@ -54,103 +50,35 @@ export const LandingPage: React.FC = () => {
             {t('heroDesc')}
           </p>
 
-          {/* Primary Call to Actions */}
-          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link
-              to="/citizen/complaints/new"
-              className="w-full sm:w-auto flex items-center justify-center gap-2 bg-saffron-500 hover:bg-saffron-600 text-navy-900 font-bold px-6 py-3.5 rounded-xl shadow-lg transition-transform hover:-translate-y-0.5 text-sm cursor-pointer"
-            >
-              <Mic className="w-4 h-4" />
-              <span>{t('registerGrievance')}</span>
-            </Link>
-            <Link
-              to="/track"
-              className="w-full sm:w-auto flex items-center justify-center gap-2 bg-navy-700 hover:bg-navy-600 border border-slate-600 text-white font-semibold px-6 py-3.5 rounded-xl transition-colors text-sm cursor-pointer"
-            >
-              <Search className="w-4 h-4 text-slate-300" />
-              <span>{t('trackComplaint')}</span>
-            </Link>
-          </div>
-
-          {/* Quick Ticket Tracker Bar */}
-          <div className="pt-8 max-w-xl mx-auto">
-            <form
-              onSubmit={handleTrackSubmit}
-              className="bg-white/10 backdrop-blur-md p-1.5 rounded-2xl border border-white/20 shadow-2xl flex items-center gap-2"
-            >
-              <Search className="w-5 h-5 text-slate-300 ml-3 flex-shrink-0" />
-              <input
-                type="text"
-                placeholder={t('ticketPlaceholder')}
-                value={trackTicketInput}
-                onChange={(e) => setTrackTicketInput(e.target.value)}
-                className="w-full bg-transparent text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none px-2"
-              />
-              <button
-                type="submit"
-                className="bg-govblue-600 hover:bg-govblue-500 text-white font-semibold px-4 py-2 rounded-xl text-xs sm:text-sm flex-shrink-0 transition-colors cursor-pointer"
+          {/* Primary Call to Actions: Only Create Account & Sign In */}
+          <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4">
+            {isAuthenticated ? (
+              <Link
+                to={getDashboardPath()}
+                className="w-full sm:w-auto flex items-center justify-center gap-2 bg-saffron-500 hover:bg-saffron-600 text-navy-900 font-bold px-8 py-4 rounded-xl shadow-lg transition-transform hover:-translate-y-0.5 text-sm cursor-pointer"
               >
-                {t('trackNow')}
-              </button>
-            </form>
+                <LayoutDashboard className="w-4 h-4" />
+                <span>{t('dashboard')}</span>
+              </Link>
+            ) : (
+              <>
+                <Link
+                  to="/register"
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 bg-saffron-500 hover:bg-saffron-600 text-navy-900 font-bold px-8 py-4 rounded-xl shadow-lg transition-transform hover:-translate-y-0.5 text-sm cursor-pointer"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  <span>{t('register')}</span>
+                </Link>
+                <Link
+                  to="/login"
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 bg-navy-700 hover:bg-navy-600 border border-slate-500 text-white font-semibold px-8 py-4 rounded-xl transition-colors text-sm cursor-pointer"
+                >
+                  <LogIn className="w-4 h-4 text-slate-200" />
+                  <span>{t('login')}</span>
+                </Link>
+              </>
+            )}
           </div>
-        </div>
-      </section>
-
-      {/* Quick Action Navigation Cards */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-10 relative z-20">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Link
-            to="/citizen/complaints/new"
-            className="bg-surface p-5 rounded-2xl shadow-sm border border-govborder hover:border-govblue-500 hover:shadow-md transition-all flex items-center gap-4 group"
-          >
-            <div className="w-12 h-12 rounded-xl bg-govblue-50 text-govblue-600 flex items-center justify-center group-hover:bg-govblue-600 group-hover:text-white transition-colors">
-              <FileCheck className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-bold text-sm text-navy-800">{t('registerGrievance')}</h3>
-              <p className="text-xs text-mutedtext mt-0.5">{t('voiceStudioTitle')}</p>
-            </div>
-          </Link>
-
-          <Link
-            to="/track"
-            className="bg-surface p-5 rounded-2xl shadow-sm border border-govborder hover:border-govblue-500 hover:shadow-md transition-all flex items-center gap-4 group"
-          >
-            <div className="w-12 h-12 rounded-xl bg-amber-50 text-saffron-500 flex items-center justify-center group-hover:bg-saffron-500 group-hover:text-white transition-colors">
-              <Search className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-bold text-sm text-navy-800">{t('trackComplaint')}</h3>
-              <p className="text-xs text-mutedtext mt-0.5">{t('timeline')}</p>
-            </div>
-          </Link>
-
-          <Link
-            to="/languages"
-            className="bg-surface p-5 rounded-2xl shadow-sm border border-govborder hover:border-govblue-500 hover:shadow-md transition-all flex items-center gap-4 group"
-          >
-            <div className="w-12 h-12 rounded-xl bg-teal-50 text-govteal-500 flex items-center justify-center group-hover:bg-govteal-500 group-hover:text-white transition-colors">
-              <Languages className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-bold text-sm text-navy-800">{t('feature1Title')}</h3>
-              <p className="text-xs text-mutedtext mt-0.5">{t('languages')}</p>
-            </div>
-          </Link>
-
-          <Link
-            to="/help"
-            className="bg-surface p-5 rounded-2xl shadow-sm border border-govborder hover:border-govblue-500 hover:shadow-md transition-all flex items-center gap-4 group"
-          >
-            <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition-colors">
-              <HelpCircle className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-bold text-sm text-navy-800">{t('help')}</h3>
-              <p className="text-xs text-mutedtext mt-0.5">{t('howItWorks')}</p>
-            </div>
-          </Link>
         </div>
       </section>
 
@@ -249,13 +177,20 @@ export const LandingPage: React.FC = () => {
           <p className="max-w-2xl mx-auto text-sm sm:text-base text-slate-200">
             {t('ctaDesc')}
           </p>
-          <div>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link
-              to="/citizen/complaints/new"
+              to="/register"
               className="inline-flex items-center gap-2 bg-saffron-500 hover:bg-saffron-600 text-navy-900 font-bold px-8 py-4 rounded-xl shadow-lg transition-transform hover:-translate-y-0.5 text-sm cursor-pointer"
             >
-              <Mic className="w-5 h-5" />
-              <span>{t('registerGrievance')}</span>
+              <UserPlus className="w-5 h-5" />
+              <span>{t('register')}</span>
+            </Link>
+            <Link
+              to="/login"
+              className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 border border-white/30 text-white font-bold px-8 py-4 rounded-xl shadow-lg transition-colors text-sm cursor-pointer"
+            >
+              <LogIn className="w-5 h-5" />
+              <span>{t('login')}</span>
             </Link>
           </div>
         </div>
