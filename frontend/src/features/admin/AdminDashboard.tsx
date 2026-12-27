@@ -9,12 +9,14 @@ import {
   CheckCircle2,
   AlertTriangle,
   RefreshCw,
+  ChevronRight,
 } from 'lucide-react';
 import { api } from '../../services/api';
-import { AdminMetrics } from '../../types';
+import { AdminMetrics, Complaint } from '../../types';
 
 export const AdminDashboard: React.FC = () => {
   const [metrics, setMetrics] = useState<AdminMetrics | null>(null);
+  const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [loading, setLoading] = useState(true);
   const [escalating, setEscalating] = useState(false);
   const [escalateSuccess, setEscalateSuccess] = useState<string | null>(null);
@@ -26,8 +28,12 @@ export const AdminDashboard: React.FC = () => {
   const loadMetrics = async () => {
     setLoading(true);
     try {
-      const data = await api.get<AdminMetrics>('/admin/overview');
+      const [data, allComplaints] = await Promise.all([
+        api.get<AdminMetrics>('/admin/overview'),
+        api.get<Complaint[]>('/admin/complaints').catch(() => []),
+      ]);
       setMetrics(data);
+      setComplaints(allComplaints);
     } catch {
       // Fallback
     } finally {
@@ -151,6 +157,60 @@ export const AdminDashboard: React.FC = () => {
           <h3 className="font-bold text-sm text-navy-800">Audit Trail Verification</h3>
           <p className="text-xs text-mutedtext">Inspect immutable system logs and actor events.</p>
         </Link>
+      </div>
+
+      {/* Live Statewide Citizen Grievances Table */}
+      <div className="bg-surface rounded-2xl border border-govborder shadow-sm overflow-hidden">
+        <div className="p-5 border-b border-govborder flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-bold text-navy-800">All Filed Citizen Grievances (Statewide)</h2>
+            <p className="text-xs text-mutedtext">Live view of complaints across every department</p>
+          </div>
+          <Link to="/department/complaints" className="text-xs font-semibold text-govblue-600 hover:underline flex items-center gap-1">
+            <span>Full Queue</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+        {loading ? (
+          <div className="text-center py-10 text-xs text-mutedtext">Loading grievances...</div>
+        ) : complaints.length === 0 ? (
+          <div className="text-center py-10 text-xs text-mutedtext">No grievances lodged yet.</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-govborder">
+                <tr>
+                  <th className="py-3 px-4">Ticket ID</th>
+                  <th className="py-3 px-4">Title</th>
+                  <th className="py-3 px-4">Department</th>
+                  <th className="py-3 px-4">Priority</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4 text-right">Manage</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-govborder text-slate-700">
+                {complaints.map((c) => (
+                  <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="py-3 px-4 font-mono font-bold text-govblue-600">{c.ticket_id}</td>
+                    <td className="py-3 px-4 font-semibold text-navy-800 max-w-xs truncate">{c.title}</td>
+                    <td className="py-3 px-4 text-slate-600">{c.department_name || 'Assigned under routing'}</td>
+                    <td className="py-3 px-4 uppercase font-bold text-[10px]">{c.priority}</td>
+                    <td className="py-3 px-4 capitalize font-semibold">{c.status.replace('_', ' ')}</td>
+                    <td className="py-3 px-4 text-right">
+                      <Link
+                        to={`/department/complaints/${c.id}`}
+                        className="text-govblue-600 font-semibold hover:underline inline-flex items-center gap-1"
+                      >
+                        <span>Workspace</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

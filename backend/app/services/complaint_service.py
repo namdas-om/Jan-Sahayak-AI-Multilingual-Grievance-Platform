@@ -64,27 +64,57 @@ class ComplaintService:
         locality: Optional[str] = None,
         idempotency_key: Optional[str] = None,
     ) -> Complaint:
-        # Check idempotency
+        # Check idempotency key or identical existing submission by the same citizen
         if idempotency_key:
             existing = db.query(Complaint).filter(Complaint.idempotency_key == idempotency_key).first()
             if existing:
                 return existing
 
+        duplicate = (
+            db.query(Complaint)
+            .filter(
+                Complaint.citizen_id == citizen_id,
+                Complaint.title == title.strip(),
+                Complaint.original_description == description.strip(),
+            )
+            .first()
+        )
+        if duplicate:
+            return duplicate
+
         # Ensure priority is valid
         if priority not in ["low", "medium", "high", "critical"]:
             priority = ai_suggested_urgency if ai_suggested_urgency in ["low", "medium", "high", "critical"] else "medium"
 
-        # Determine department routing if not manually specified
-        final_dept_id = assigned_department_id or ai_suggested_department_id
-        if not final_dept_id and category_id:
+        # Safely resolve category_id against database records
+        valid_cat_id = None
+        if category_id:
+            cat_obj = db.query(ComplaintCategory).filter(ComplaintCategory.id == category_id).first()
+            if cat_obj:
+                valid_cat_id = cat_obj.id
+
+        # Safely resolve department_id against database records
+        def _resolve_dept(dept_id_candidate: Optional[str]) -> Optional[str]:
+            if not dept_id_candidate:
+                return None
+            d_obj = db.query(Department).filter(Department.id == dept_id_candidate).first()
+            return d_obj.id if d_obj else None
+
+        final_dept_id = _resolve_dept(assigned_department_id) or _resolve_dept(ai_suggested_department_id)
+        valid_ai_dept_id = _resolve_dept(ai_suggested_department_id) or final_dept_id
+
+        if not final_dept_id and valid_cat_id:
             mapping = (
                 db.query(CategoryDepartmentMapping)
-                .filter(CategoryDepartmentMapping.category_id == category_id, CategoryDepartmentMapping.is_active == True)
+                .filter(CategoryDepartmentMapping.category_id == valid_cat_id, CategoryDepartmentMapping.is_active == True)
                 .order_by(CategoryDepartmentMapping.routing_rank.asc())
                 .first()
             )
             if mapping:
                 final_dept_id = mapping.department_id
+
+        category_id = valid_cat_id
+        ai_suggested_department_id = valid_ai_dept_id
 
         ticket_id = generate_ticket_id()
         # Verify ticket_id uniqueness

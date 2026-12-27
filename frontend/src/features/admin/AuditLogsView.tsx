@@ -32,7 +32,7 @@ export const AuditLogsView: React.FC = () => {
       setLogs([
         {
           id: 'log-1',
-          actor_name: 'Rajesh Sharma (Admin)',
+          actor_name: 'Om Namdas (Admin)',
           action: 'USER_ROLE_UPDATED',
           entity_type: 'user',
           entity_id: 'u-2',

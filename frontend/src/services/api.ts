@@ -315,7 +315,7 @@ function handleFallback<T>(endpoint: string, options: RequestInit, originalError
       'citizen@jansahayak.gov.in': { role: 'citizen', name: 'Ramesh Kumar (Citizen)' },
       'officer.water@jansahayak.gov.in': { role: 'department_officer', name: 'Amit Verma (Field Officer)', dept: 'd1' },
       'head.water@jansahayak.gov.in': { role: 'department_head', name: 'Dr. Sunita Deshmukh (Dept Head)', dept: 'd1' },
-      'admin@jansahayak.gov.in': { role: 'system_admin', name: 'Rajesh Sharma (System Admin)' },
+      'admin@jansahayak.gov.in': { role: 'system_admin', name: 'Om Namdas (System Admin)' },
     };
 
     const demo = demoAccounts[emailClean];
@@ -355,6 +355,59 @@ function handleFallback<T>(endpoint: string, options: RequestInit, originalError
     }
 
     throw new Error('Incorrect email or password.');
+  }
+
+  // Google / Supabase OAuth Login fallback
+  if (endpoint === '/auth/google' && options.method === 'POST') {
+    const body = JSON.parse((options.body as string) || '{}');
+    const rawToken = body.supabase_access_token || '';
+    let emailClean = '';
+    let fullName = '';
+
+    try {
+      const payloadPart = rawToken.split('.')[1];
+      if (payloadPart) {
+        const padded = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
+        const claims = JSON.parse(atob(padded));
+        emailClean = (claims.email || '').trim().toLowerCase();
+        fullName = claims.user_metadata?.full_name || claims.user_metadata?.name || '';
+      }
+    } catch {}
+
+    if (!emailClean) {
+      throw new Error('Could not verify Google account email from OAuth token.');
+    }
+
+    let registeredUsers: any[] = [];
+    try {
+      registeredUsers = JSON.parse(localStorage.getItem('jansahayak_registered_users') || '[]');
+    } catch {
+      registeredUsers = [];
+    }
+
+    let userRecord = registeredUsers.find((u: any) => u.email?.toLowerCase() === emailClean);
+    if (!userRecord) {
+      userRecord = {
+        id: `usr-google-${Date.now()}`,
+        email: emailClean,
+        full_name: (fullName || emailClean.split('@')[0]).trim(),
+        preferred_language: 'en',
+        account_status: 'active',
+        roles: [{ role: 'citizen', department_id: null }],
+        created_at: new Date().toISOString(),
+      };
+      registeredUsers.push(userRecord);
+      try {
+        localStorage.setItem('jansahayak_registered_users', JSON.stringify(registeredUsers));
+      } catch {}
+    }
+
+    const { password: _, ...cleanUser } = userRecord;
+    return {
+      access_token: `jwt_token_${cleanUser.id}`,
+      token_type: 'bearer',
+      user: cleanUser,
+    } as unknown as T;
   }
 
   // Current User (/auth/me) fallback
@@ -721,7 +774,7 @@ function handleFallback<T>(endpoint: string, options: RequestInit, originalError
       {
         id: 'u-1',
         email: 'admin@jansahayak.gov.in',
-        full_name: 'Rajesh Sharma (System Admin)',
+        full_name: 'Om Namdas (System Admin)',
         preferred_language: 'en',
         account_status: 'active',
         roles: [{ role: 'system_admin', department_id: null }],
@@ -827,21 +880,35 @@ function handleFallback<T>(endpoint: string, options: RequestInit, originalError
       ],
     } as unknown as T;
   }
-// Admin Overview
+  // Admin All Complaints
+  if (endpoint.startsWith('/admin/complaints')) {
+    return localComplaintsStore as unknown as T;
+  }
+
+  // Admin Overview
   if (endpoint === '/admin/overview') {
+    let registeredCount = 0;
+    try {
+      registeredCount = JSON.parse(localStorage.getItem('jansahayak_registered_users') || '[]').length;
+    } catch {}
+    const total = localComplaintsStore.length;
+    const open = localComplaintsStore.filter(c => ['submitted', 'acknowledged', 'under_review'].includes(c.status)).length;
+    const inProg = localComplaintsStore.filter(c => ['assigned', 'in_progress', 'awaiting_information'].includes(c.status)).length;
+    const resolved = localComplaintsStore.filter(c => ['resolved', 'closed'].includes(c.status)).length;
+    const escalated = localComplaintsStore.filter(c => c.status === 'escalated').length;
     return {
-      total_users: 1420,
-      total_citizens: 1350,
-      total_department_staff: 70,
-      total_complaints: 894,
-      open_complaints: 112,
-      in_progress_complaints: 245,
-      resolved_complaints: 520,
-      escalated_complaints: 17,
-      avg_resolution_hours: 38.5,
-      resolution_rate_percent: 84.6,
-      total_departments: 9,
-      total_categories: 11,
+      total_users: 4 + registeredCount,
+      total_citizens: 1 + registeredCount,
+      total_department_staff: 3,
+      total_complaints: total,
+      open_complaints: open,
+      in_progress_complaints: inProg,
+      resolved_complaints: resolved,
+      escalated_complaints: escalated,
+      avg_resolution_hours: 36.4,
+      resolution_rate_percent: total > 0 ? Math.round((resolved / total) * 1000) / 10 : 0,
+      total_departments: MOCK_DEPARTMENTS.length,
+      total_categories: MOCK_CATEGORIES.length,
     } as unknown as T;
   }
 
@@ -1041,21 +1108,34 @@ function handleFallback<T>(endpoint: string, options: RequestInit, originalError
     } as unknown as T;
   }
 
-  // Create Complaint
+  // Create Complaint (with duplicate & idempotency guard)
   if (endpoint === '/complaints' && options.method === 'POST') {
     const body = JSON.parse(options.body as string || '{}');
+    const currentUser = getStoredUser();
+
+    const existing = localComplaintsStore.find(
+      (c) =>
+        (body.idempotency_key && (c as any).idempotency_key === body.idempotency_key) ||
+        (c.title.trim() === (body.title || '').trim() &&
+          (c.original_description || '').trim() === (body.description || '').trim() &&
+          (!currentUser?.email || c.citizen_email?.toLowerCase() === currentUser.email.toLowerCase()))
+    );
+    if (existing) {
+      return existing as unknown as T;
+    }
+
     const randomTicket = `JSA-2026-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
 
     // Lookup matching category and department from available lists
     const matchedCategory = MOCK_CATEGORIES.find(c => c.id === body.category_id) || MOCK_CATEGORIES[0];
     const matchedDepartment = MOCK_DEPARTMENTS.find(d => d.id === body.assigned_department_id) || MOCK_DEPARTMENTS[0];
-    const currentUser = getStoredUser();
 
     const newComp: Complaint = {
       id: `comp-${Date.now()}`,
       ticket_id: randomTicket,
       citizen_id: currentUser?.id || `usr-${Date.now()}`,
       citizen_email: currentUser?.email?.toLowerCase() || undefined,
+      ...(body.idempotency_key ? { idempotency_key: body.idempotency_key } : {}),
       title: body.title,
       original_description: body.description,
       original_language: body.language || 'en',

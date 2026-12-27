@@ -1,5 +1,8 @@
+import uuid
 from datetime import timedelta
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
@@ -112,6 +115,95 @@ def login_user(payload: UserLogin, db: Session = Depends(get_db)):
         created_at=user.created_at,
     )
     return TokenResponse(access_token=token, token_type="bearer", user=user_resp)
+
+
+class GoogleAuthRequest(BaseModel):
+    supabase_access_token: str
+
+
+@router.post("/google", response_model=TokenResponse)
+async def google_oauth_login(payload: GoogleAuthRequest, db: Session = Depends(get_db)):
+    """Verify a Supabase Google OAuth access token and log in or register the citizen without duplicates."""
+    verified_email: str | None = None
+    verified_name: str | None = None
+
+    if settings.SUPABASE_URL and settings.SUPABASE_ANON_KEY:
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.get(
+                    f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/user",
+                    headers={
+                        "Authorization": f"Bearer {payload.supabase_access_token}",
+                        "apikey": settings.SUPABASE_ANON_KEY,
+                    },
+                )
+            if resp.status_code == 200:
+                uinfo = resp.json()
+                verified_email = (uinfo.get("email") or "").strip().lower()
+                meta = uinfo.get("user_metadata") or {}
+                verified_name = meta.get("full_name") or meta.get("name")
+        except Exception:
+            pass
+
+    if not verified_email and settings.SUPABASE_JWT_SECRET:
+        try:
+            from jose import jwt as jose_jwt
+
+            claims = jose_jwt.decode(
+                payload.supabase_access_token,
+                settings.SUPABASE_JWT_SECRET,
+                algorithms=[settings.JWT_ALGORITHM],
+                options={"verify_aud": False},
+            )
+            verified_email = (claims.get("email") or "").strip().lower()
+            meta = claims.get("user_metadata") or {}
+            verified_name = meta.get("full_name") or meta.get("name")
+        except Exception:
+            verified_email = None
+
+    if not verified_email:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not verify Google/Supabase session token.",
+        )
+
+    user = db.query(User).filter(User.email == verified_email).first()
+    if not user:
+        display_name = (verified_name or verified_email.split("@")[0]).strip()
+        user = User(
+            email=verified_email,
+            hashed_password=hash_password(uuid.uuid4().hex),
+            full_name=display_name,
+            preferred_language="en",
+            account_status="active",
+        )
+        db.add(user)
+        db.flush()
+        db.add(UserRole(user_id=user.id, role="citizen", department_id=None))
+        db.add(NotificationPreference(user_id=user.id, email_enabled=True, sms_enabled=False, in_app_enabled=True, preferred_language="en"))
+        db.add(AuditLog(actor_id=user.id, action="USER_GOOGLE_REGISTERED", entity_type="user", entity_id=user.id))
+        db.commit()
+        db.refresh(user)
+
+    roles = db.query(UserRole).filter(UserRole.user_id == user.id).all()
+    primary_role = roles[0].role if roles else "citizen"
+    dept_id = roles[0].department_id if roles else None
+    token = create_access_token(subject=user.id, role=primary_role, department_id=dept_id)
+
+    return TokenResponse(
+        access_token=token,
+        token_type="bearer",
+        user=UserResponse(
+            id=user.id,
+            email=user.email,
+            full_name=user.full_name,
+            preferred_language=user.preferred_language,
+            phone_number=user.phone_number,
+            account_status=user.account_status,
+            roles=[RoleInfo(role=r.role, department_id=r.department_id) for r in roles],
+            created_at=user.created_at,
+        ),
+    )
 
 
 @router.get("/me", response_model=UserResponse)

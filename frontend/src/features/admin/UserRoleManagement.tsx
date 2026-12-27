@@ -29,7 +29,7 @@ export const UserRoleManagement: React.FC = () => {
         {
           id: 'u-1',
           email: 'admin@jansahayak.gov.in',
-          full_name: 'Rajesh Sharma (System Admin)',
+          full_name: 'Om Namdas (System Admin)',
           preferred_language: 'en',
           account_status: 'active',
           roles: [{ role: 'system_admin' }],

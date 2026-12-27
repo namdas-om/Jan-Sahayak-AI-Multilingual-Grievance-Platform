@@ -60,6 +60,20 @@ def get_admin_overview(
     )
 
 
+@router.get("/complaints")
+def list_all_complaints_admin(
+    skip: int = 0,
+    limit: int = 100,
+    admin: AuthenticatedUserContext = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Return all citizen complaints across all departments for System Admin visibility."""
+    from app.api.v1.complaints import format_complaint_response
+
+    complaints = db.query(Complaint).order_by(Complaint.submitted_at.desc()).offset(skip).limit(limit).all()
+    return [format_complaint_response(c, db) for c in complaints]
+
+
 @router.get("/users", response_model=List[UserResponse])
 def list_users(
     role_filter: Optional[str] = Query(None, alias="role"),

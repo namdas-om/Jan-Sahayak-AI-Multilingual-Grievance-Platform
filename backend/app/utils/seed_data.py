@@ -135,7 +135,7 @@ def seed_database(db: Session):
         {
             "email": "admin@jansahayak.gov.in",
             "password": "AdminPassword@2026",
-            "full_name": "Rajesh Sharma (System Admin)",
+            "full_name": "Om Namdas (System Admin)",
             "language": "en",
             "role": "system_admin",
             "dept": None,
@@ -190,6 +190,8 @@ def seed_database(db: Session):
             # Notification preferences
             pref = NotificationPreference(user_id=user.id, preferred_language=u_info["language"])
             db.add(pref)
+        elif u_info["email"] == "admin@jansahayak.gov.in" and user.full_name != u_info["full_name"]:
+            user.full_name = u_info["full_name"]
 
         if u_info["role"] == "citizen":
             citizen_user = user

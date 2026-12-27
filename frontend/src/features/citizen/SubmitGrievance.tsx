@@ -98,6 +98,7 @@ export const SubmitGrievance: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submittedTicket, setSubmittedTicket] = useState<Complaint | null>(null);
   const [copied, setCopied] = useState(false);
+  const idempotencyKeyRef = useRef<string>(`idem-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
 
   // Available metadata
   const [departments, setDepartments] = useState<Department[]>(MOCK_DEPARTMENTS);
@@ -475,6 +476,7 @@ export const SubmitGrievance: React.FC = () => {
         state,
         district,
         locality,
+        idempotency_key: idempotencyKeyRef.current,
       };
 
       const res = await api.post<Complaint>('/complaints', payload);

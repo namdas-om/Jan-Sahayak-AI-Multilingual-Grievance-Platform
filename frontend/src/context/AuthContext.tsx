@@ -10,6 +10,7 @@ interface AuthContextType {
   isLoading: boolean;
   login: (email: string, password: string) => Promise<User>;
   loginWithDemo: (role: RoleName) => Promise<void> | void;
+  loginWithGoogle: () => void;
   register: (data: any) => Promise<void>;
   updateUser: (updated: User) => void;
   logout: () => void;
@@ -26,6 +27,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     const initAuth = async () => {
+      // Handle Supabase Google OAuth redirect hash (#access_token=...)
+      if (typeof window !== 'undefined' && window.location.hash.includes('access_token=')) {
+        const hashParams = new URLSearchParams(window.location.hash.substring(1));
+        const supaToken = hashParams.get('access_token');
+        if (supaToken) {
+          try {
+            const res = await api.post<{ access_token: string; user: User }>('/auth/google', {
+              supabase_access_token: supaToken,
+            });
+            setToken(res.access_token);
+            setStoredUser(res.user);
+            setTokenState(res.access_token);
+            setUser(res.user);
+            window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+            setIsLoading(false);
+            return;
+          } catch (oauthErr) {
+            console.error('Google OAuth callback failed:', oauthErr);
+          }
+        }
+      }
+
       const savedToken = getToken();
       if (savedToken) {
         try {
@@ -42,6 +65,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
     initAuth();
   }, []);
+
+  const loginWithGoogle = () => {
+    const supaUrl = (import.meta as any).env?.VITE_SUPABASE_URL;
+    if (!supaUrl) {
+      alert('Google Sign-In requires VITE_SUPABASE_URL to be configured.');
+      return;
+    }
+    const redirectTo = `${window.location.origin}/login`;
+    window.location.href = `${supaUrl.replace(/\/$/, '')}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(redirectTo)}`;
+  };
 
   const login = async (email: string, password: string): Promise<User> => {
     try {
@@ -90,7 +123,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       system_admin: {
         id: 'demo-admin-1',
         email: 'admin@jansahayak.gov.in',
-        full_name: 'Rajesh Sharma (System Admin)',
+        full_name: 'Om Namdas (System Admin)',
         preferred_language: 'en',
         account_status: 'active',
         roles: [{ role: 'system_admin', department_id: null }],
@@ -135,6 +168,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         login,
         loginWithDemo,
+        loginWithGoogle,
         register,
         updateUser,
         logout,
