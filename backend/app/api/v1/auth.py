@@ -127,7 +127,37 @@ async def google_oauth_login(payload: GoogleAuthRequest, db: Session = Depends(g
     verified_email: str | None = None
     verified_name: str | None = None
 
-    if settings.SUPABASE_URL and settings.SUPABASE_ANON_KEY:
+    # 1. Try Supabase JWKS (ES256 / RS256 public key verification - works without ANON_KEY)
+    if settings.SUPABASE_URL:
+        try:
+            from jose import jwt as jose_jwt, jwk as jose_jwk
+
+            header = jose_jwt.get_unverified_header(payload.supabase_access_token)
+            kid = header.get("kid")
+            alg = header.get("alg", "ES256")
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                jwks_resp = await client.get(
+                    f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/.well-known/jwks.json"
+                )
+            if jwks_resp.status_code == 200:
+                keys = jwks_resp.json().get("keys", [])
+                matching_key = next((k for k in keys if not kid or k.get("kid") == kid), None)
+                if matching_key:
+                    pub_key = jose_jwk.construct(matching_key)
+                    claims = jose_jwt.decode(
+                        payload.supabase_access_token,
+                        pub_key,
+                        algorithms=[alg],
+                        options={"verify_aud": False},
+                    )
+                    verified_email = (claims.get("email") or "").strip().lower()
+                    meta = claims.get("user_metadata") or {}
+                    verified_name = meta.get("full_name") or meta.get("name")
+        except Exception:
+            pass
+
+    # 2. Fallback: Supabase /auth/v1/user if ANON_KEY is configured
+    if not verified_email and settings.SUPABASE_URL and settings.SUPABASE_ANON_KEY:
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
                 resp = await client.get(
@@ -145,6 +175,7 @@ async def google_oauth_login(payload: GoogleAuthRequest, db: Session = Depends(g
         except Exception:
             pass
 
+    # 3. Fallback: HS256 using SUPABASE_JWT_SECRET
     if not verified_email and settings.SUPABASE_JWT_SECRET:
         try:
             from jose import jwt as jose_jwt
