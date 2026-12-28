@@ -10,6 +10,10 @@ import {
   AlertTriangle,
   RefreshCw,
   ChevronRight,
+  MapPin,
+  Mail,
+  User,
+  Search,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { AdminMetrics, Complaint } from '../../types';
@@ -17,6 +21,7 @@ import { AdminMetrics, Complaint } from '../../types';
 export const AdminDashboard: React.FC = () => {
   const [metrics, setMetrics] = useState<AdminMetrics | null>(null);
   const [complaints, setComplaints] = useState<Complaint[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [escalating, setEscalating] = useState(false);
   const [escalateSuccess, setEscalateSuccess] = useState<string | null>(null);
@@ -89,25 +94,25 @@ export const AdminDashboard: React.FC = () => {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-surface p-5 rounded-2xl border border-govborder shadow-sm space-y-1">
           <span className="text-xs font-semibold text-mutedtext">Total Platform Users</span>
-          <div className="text-2xl font-black text-navy-800">{metrics?.total_users || 1420}</div>
+          <div className="text-2xl font-black text-navy-800">{metrics ? metrics.total_users : '—'}</div>
           <span className="text-[10px] text-slate-400">Citizens & Department Personnel</span>
         </div>
 
         <div className="bg-surface p-5 rounded-2xl border border-govborder shadow-sm space-y-1">
           <span className="text-xs font-semibold text-mutedtext">Total Grievances</span>
-          <div className="text-2xl font-black text-govblue-600">{metrics?.total_complaints || 894}</div>
+          <div className="text-2xl font-black text-govblue-600">{metrics ? metrics.total_complaints : '—'}</div>
           <span className="text-[10px] text-slate-400">Lifetime logged tickets</span>
         </div>
 
         <div className="bg-surface p-5 rounded-2xl border border-govborder shadow-sm space-y-1">
           <span className="text-xs font-semibold text-mutedtext">SLA Redressal Rate</span>
-          <div className="text-2xl font-black text-emerald-600">{metrics?.resolution_rate_percent || 84.6}%</div>
+          <div className="text-2xl font-black text-emerald-600">{metrics ? `${metrics.resolution_rate_percent}%` : '—'}</div>
           <span className="text-[10px] text-slate-400">Resolved cases</span>
         </div>
 
         <div className="bg-surface p-5 rounded-2xl border border-govborder shadow-sm space-y-1">
           <span className="text-xs font-semibold text-mutedtext">Escalated Violations</span>
-          <div className="text-2xl font-black text-red-600">{metrics?.escalated_complaints || 17}</div>
+          <div className="text-2xl font-black text-red-600">{metrics ? metrics.escalated_complaints : '—'}</div>
           <span className="text-[10px] text-slate-400">Supervisory interventions</span>
         </div>
       </div>
@@ -161,15 +166,27 @@ export const AdminDashboard: React.FC = () => {
 
       {/* Live Statewide Citizen Grievances Table */}
       <div className="bg-surface rounded-2xl border border-govborder shadow-sm overflow-hidden">
-        <div className="p-5 border-b border-govborder flex items-center justify-between">
+        <div className="p-5 border-b border-govborder flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-navy-800">All Filed Citizen Grievances (Statewide)</h2>
-            <p className="text-xs text-mutedtext">Live view of complaints across every department</p>
+            <p className="text-xs text-mutedtext">Live view of citizen name, email, area, and full complaint details across every department</p>
           </div>
-          <Link to="/department/complaints" className="text-xs font-semibold text-govblue-600 hover:underline flex items-center gap-1">
-            <span>Full Queue</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </Link>
+          <div className="flex items-center gap-3">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search name, email, area, complaint..."
+                className="pl-8 pr-3 py-1.5 text-xs rounded-xl border border-govborder bg-white focus:outline-none focus:ring-2 focus:ring-govblue-500 w-60"
+              />
+            </div>
+            <Link to="/department/complaints" className="text-xs font-semibold text-govblue-600 hover:underline flex items-center gap-1 whitespace-nowrap">
+              <span>Full Queue</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
         </div>
         {loading ? (
           <div className="text-center py-10 text-xs text-mutedtext">Loading grievances...</div>
@@ -181,32 +198,93 @@ export const AdminDashboard: React.FC = () => {
               <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-govborder">
                 <tr>
                   <th className="py-3 px-4">Ticket ID</th>
-                  <th className="py-3 px-4">Title</th>
-                  <th className="py-3 px-4">Department</th>
-                  <th className="py-3 px-4">Priority</th>
-                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4">Citizen (Name & Email)</th>
+                  <th className="py-3 px-4">Area / Location</th>
+                  <th className="py-3 px-4">Complaint Details</th>
+                  <th className="py-3 px-4">Department & Status</th>
                   <th className="py-3 px-4 text-right">Manage</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-govborder text-slate-700">
-                {complaints.map((c) => (
-                  <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="py-3 px-4 font-mono font-bold text-govblue-600">{c.ticket_id}</td>
-                    <td className="py-3 px-4 font-semibold text-navy-800 max-w-xs truncate">{c.title}</td>
-                    <td className="py-3 px-4 text-slate-600">{c.department_name || 'Assigned under routing'}</td>
-                    <td className="py-3 px-4 uppercase font-bold text-[10px]">{c.priority}</td>
-                    <td className="py-3 px-4 capitalize font-semibold">{c.status.replace('_', ' ')}</td>
-                    <td className="py-3 px-4 text-right">
-                      <Link
-                        to={`/department/complaints/${c.id}`}
-                        className="text-govblue-600 font-semibold hover:underline inline-flex items-center gap-1"
-                      >
-                        <span>Workspace</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
+              <tbody className="divide-y divide-govborder text-slate-700 align-top">
+                {complaints
+                  .filter((c) => {
+                    if (!searchTerm.trim()) return true;
+                    const q = searchTerm.toLowerCase();
+                    const area = [c.locality, c.district, c.state].filter(Boolean).join(' ').toLowerCase();
+                    return (
+                      c.ticket_id.toLowerCase().includes(q) ||
+                      (c.citizen_name || '').toLowerCase().includes(q) ||
+                      (c.citizen_email || '').toLowerCase().includes(q) ||
+                      area.includes(q) ||
+                      c.title.toLowerCase().includes(q) ||
+                      (c.original_description || '').toLowerCase().includes(q) ||
+                      (c.department_name || '').toLowerCase().includes(q)
+                    );
+                  })
+                  .map((c) => {
+                    const areaParts = [c.locality, c.district, c.state].filter(Boolean);
+                    const areaLabel = areaParts.length > 0 ? areaParts.join(', ') : 'Area not specified';
+                    const complaintBody = c.translated_description || c.original_description || c.ai_summary;
+                    return (
+                      <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <div className="font-mono font-bold text-govblue-600">{c.ticket_id}</div>
+                          <div className="text-[10px] text-slate-400 mt-0.5">
+                            {new Date(c.submitted_at).toLocaleDateString()}
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 min-w-[180px]">
+                          <div className="font-semibold text-navy-800 flex items-center gap-1.5">
+                            <User className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+                            <span>{c.citizen_name || 'Citizen User'}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5 break-all">
+                            <Mail className="w-3 h-3 text-slate-400 flex-shrink-0" />
+                            <span>{c.citizen_email || '—'}</span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 min-w-[160px]">
+                          <div className="text-slate-700 flex items-start gap-1.5">
+                            <MapPin className="w-3.5 h-3.5 text-saffron-600 flex-shrink-0 mt-0.5" />
+                            <span>{areaLabel}</span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 min-w-[260px] max-w-md">
+                          <div className="font-semibold text-navy-800">{c.title}</div>
+                          {complaintBody && (
+                            <p className="text-[11px] text-slate-600 mt-1 line-clamp-3 whitespace-pre-line">
+                              {complaintBody}
+                            </p>
+                          )}
+                          {c.original_language && c.original_language !== 'en' && (
+                            <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] uppercase font-semibold">
+                              Lang: {c.original_language}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <div className="text-slate-700 font-medium">{c.department_name || 'Assigned under routing'}</div>
+                          <div className="flex items-center gap-2 mt-1">
+                            <span className="uppercase font-bold text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
+                              {c.priority}
+                            </span>
+                            <span className="capitalize font-semibold text-[11px] text-govblue-700">
+                              {c.status.replace('_', ' ')}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                          <Link
+                            to={`/department/complaints/${c.id}`}
+                            className="text-govblue-600 font-semibold hover:underline inline-flex items-center gap-1"
+                          >
+                            <span>Workspace</span>
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
               </tbody>
             </table>
           </div>

@@ -37,11 +37,19 @@ router = APIRouter(prefix="/complaints", tags=["Complaints"])
 def format_complaint_response(c: Complaint, db: Session) -> ComplaintResponse:
     cat_name = c.category.name if c.category else None
     dept_name = c.assigned_department.name if c.assigned_department else None
+    citizen_name = c.citizen.full_name if c.citizen else None
+    citizen_email = c.citizen.email if c.citizen else None
     return ComplaintResponse(
         id=c.id,
         ticket_id=c.ticket_id,
+        citizen_id=c.citizen_id,
+        citizen_name=citizen_name,
+        citizen_email=citizen_email,
         title=c.title,
         original_language=c.original_language,
+        original_description=c.original_description,
+        translated_description=c.translated_description,
+        ai_summary=c.ai_summary,
         category_id=c.category_id,
         category_name=cat_name,
         assigned_department_id=c.assigned_department_id,
@@ -53,6 +61,7 @@ def format_complaint_response(c: Complaint, db: Session) -> ComplaintResponse:
         due_at=c.due_at,
         state=c.state,
         district=c.district,
+        locality=c.locality,
     )
 
 

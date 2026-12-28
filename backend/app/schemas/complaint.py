@@ -77,8 +77,14 @@ class FeedbackResponse(BaseModel):
 class ComplaintResponse(BaseModel):
     id: str
     ticket_id: str
+    citizen_id: Optional[str] = None
+    citizen_name: Optional[str] = None
+    citizen_email: Optional[str] = None
     title: str
     original_language: str
+    original_description: Optional[str] = None
+    translated_description: Optional[str] = None
+    ai_summary: Optional[str] = None
     category_id: Optional[str] = None
     category_name: Optional[str] = None
     assigned_department_id: Optional[str] = None
@@ -90,6 +96,7 @@ class ComplaintResponse(BaseModel):
     due_at: Optional[datetime] = None
     state: Optional[str] = None
     district: Optional[str] = None
+    locality: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

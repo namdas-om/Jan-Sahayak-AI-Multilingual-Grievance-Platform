@@ -91,6 +91,7 @@ export interface Complaint {
   id: string;
   ticket_id: string;
   citizen_id?: string | null;
+  citizen_name?: string | null;
   citizen_email?: string | null;
   title: string;
   original_language: string;
