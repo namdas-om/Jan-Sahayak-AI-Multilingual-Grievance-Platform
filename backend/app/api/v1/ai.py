@@ -165,3 +165,38 @@ async def transcribe_audio_endpoint(
         confidence=result["confidence"],
         provider=result["provider"],
     )
+
+
+@router.post("/check-duplicates")
+def check_semantic_duplicates(
+    payload: dict,
+    current_user: AuthenticatedUserContext = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Semantic duplicate complaint detection using multilingual n-gram + concept similarity,
+    category match, and Haversine geographical proximity. Never auto-rejects submissions.
+    """
+    from app.services.semantic_service import SemanticService
+
+    title = str(payload.get("title") or "")
+    description = str(payload.get("description") or "")
+    category_id = payload.get("category_id")
+    latitude = payload.get("latitude")
+    longitude = payload.get("longitude")
+    threshold = float(payload.get("threshold") or 0.42)
+
+    matches = SemanticService.find_similar_complaints(
+        db=db,
+        title=title,
+        description=description,
+        category_id=category_id,
+        latitude=latitude,
+        longitude=longitude,
+        threshold=threshold,
+    )
+    return {
+        "is_potential_duplicate": len(matches) > 0,
+        "threshold": threshold,
+        "matches": matches,
+    }

@@ -90,6 +90,10 @@ def update_notification_preferences(
         pref.email_enabled = payload.email_enabled
     if payload.sms_enabled is not None:
         pref.sms_enabled = payload.sms_enabled
+    if payload.whatsapp_enabled is not None:
+        pref.whatsapp_enabled = payload.whatsapp_enabled
+        if payload.whatsapp_enabled and pref.whatsapp_opt_in_at is None:
+            pref.whatsapp_opt_in_at = datetime.datetime.now(datetime.timezone.utc)
     if payload.in_app_enabled is not None:
         pref.in_app_enabled = payload.in_app_enabled
     if payload.preferred_language is not None:
@@ -98,3 +102,33 @@ def update_notification_preferences(
     db.commit()
     db.refresh(pref)
     return pref
+
+
+@router.get("/delivery-logs")
+def get_my_notification_delivery_logs(
+    current_user: AuthenticatedUserContext = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Returns multi-channel notification delivery records for the authenticated user."""
+    from app.models.notification import NotificationDeliveryLog
+
+    logs = (
+        db.query(NotificationDeliveryLog)
+        .filter(NotificationDeliveryLog.recipient_id == current_user.id)
+        .order_by(NotificationDeliveryLog.created_at.desc())
+        .limit(50)
+        .all()
+    )
+    return [
+        {
+            "id": l.id,
+            "complaint_id": l.complaint_id,
+            "channel": l.channel,
+            "provider": l.provider,
+            "template_name": l.template_name,
+            "status": l.status,
+            "error_message": l.error_message,
+            "created_at": l.created_at,
+        }
+        for l in logs
+    ]

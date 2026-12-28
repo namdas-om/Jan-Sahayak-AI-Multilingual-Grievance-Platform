@@ -31,6 +31,9 @@ class Complaint(Base):
     state = Column(String(100), nullable=True)
     district = Column(String(100), nullable=True)
     locality = Column(String(255), nullable=True)
+    latitude = Column(Float, nullable=True)
+    longitude = Column(Float, nullable=True)
+    cluster_id = Column(String(36), ForeignKey("incident_clusters.id", ondelete="SET NULL"), nullable=True, index=True)
 
     submitted_at = Column(DateTime(timezone=True), default=utc_now, nullable=False, index=True)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
@@ -116,10 +119,46 @@ class ComplaintAttachment(Base):
     original_filename = Column(String(255), nullable=False)
     content_type = Column(String(100), nullable=False)
     file_size = Column(Integer, nullable=False)
+    attachment_type = Column(String(30), default="evidence", nullable=False)  # evidence, resolution_after
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
 
     # Relationships
     complaint = relationship("Complaint", back_populates="attachments")
+
+
+class IncidentCluster(Base):
+    __tablename__ = "incident_clusters"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    incident_code = Column(String(32), unique=True, nullable=False, index=True)
+    title = Column(String(255), nullable=False)
+    category_id = Column(String(36), ForeignKey("complaint_categories.id", ondelete="SET NULL"), nullable=True, index=True)
+    department_id = Column(String(36), ForeignKey("departments.id", ondelete="SET NULL"), nullable=True, index=True)
+    centroid_lat = Column(Float, nullable=False)
+    centroid_lng = Column(Float, nullable=False)
+    affected_count = Column(Integer, default=1, nullable=False)
+    status = Column(String(30), default="active", nullable=False)  # active, in_progress, resolved
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+
+class ImageVerification(Base):
+    __tablename__ = "image_verifications"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    complaint_id = Column(String(36), ForeignKey("complaints.id", ondelete="CASCADE"), nullable=False, index=True)
+    attachment_id = Column(String(36), ForeignKey("complaint_attachments.id", ondelete="SET NULL"), nullable=True)
+    uploaded_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    predicted_issue = Column(String(100), nullable=False)
+    confidence = Column(Float, nullable=False)
+    is_relevant = Column(Boolean, default=True, nullable=False)
+    needs_human_review = Column(Boolean, default=True, nullable=False)
+    human_verified = Column(Boolean, nullable=True)
+    verified_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    provider = Column(String(50), default="local_heuristic", nullable=False)
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    verified_at = Column(DateTime(timezone=True), nullable=True)
 
 
 class ComplaintFeedback(Base):

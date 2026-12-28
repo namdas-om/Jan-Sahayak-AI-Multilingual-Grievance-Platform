@@ -13,7 +13,14 @@ from app.utils.seed_data import seed_database
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Remote database schema & seed data are managed via migrations / bootstrap scripts
+    # Ensure any newly added tables/columns exist safely without destructive changes
+    try:
+        from app.core.database import Base, engine
+        from app.core.migrations import ensure_schema_columns
+        Base.metadata.create_all(bind=engine)
+        ensure_schema_columns(engine)
+    except Exception:
+        pass
     yield
 
 
@@ -30,6 +37,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

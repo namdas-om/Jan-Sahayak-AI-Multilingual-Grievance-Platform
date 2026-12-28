@@ -94,8 +94,28 @@ class EscalationService:
 
             escalated_tickets.append(complaint.ticket_id)
 
-        if escalated_tickets:
+        try:
+            if escalated_tickets:
+                db.commit()
+                logger.info("Escalation check completed. Escalated tickets: %s", escalated_tickets)
+            sweep_log = AuditLog(
+                actor_id=None,
+                action="SLA_ESCALATION_SWEEP_EXECUTED",
+                entity_type="system",
+                entity_id="sla_scheduler",
+            )
+            sweep_log.set_metadata(
+                {
+                    "escalated_count": len(escalated_tickets),
+                    "escalated_tickets": escalated_tickets,
+                    "executed_at": now.isoformat(),
+                }
+            )
+            db.add(sweep_log)
             db.commit()
-            logger.info("Escalation check completed. Escalated tickets: %s", escalated_tickets)
+        except Exception as exc:
+            db.rollback()
+            logger.exception("SLA escalation sweep failed: %s", exc)
+            raise
 
         return escalated_tickets

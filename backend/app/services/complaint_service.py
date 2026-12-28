@@ -62,6 +62,8 @@ class ComplaintService:
         state: Optional[str] = None,
         district: Optional[str] = None,
         locality: Optional[str] = None,
+        latitude: Optional[float] = None,
+        longitude: Optional[float] = None,
         idempotency_key: Optional[str] = None,
     ) -> Complaint:
         # Check idempotency key or identical existing submission by the same citizen
@@ -141,6 +143,8 @@ class ComplaintService:
             state=state,
             district=district,
             locality=locality,
+            latitude=latitude,
+            longitude=longitude,
             due_at=due_at,
             idempotency_key=idempotency_key,
         )
@@ -180,6 +184,16 @@ class ComplaintService:
 
         db.commit()
         db.refresh(complaint)
+
+        # GIS clustering if coordinates were provided
+        if latitude is not None and longitude is not None:
+            try:
+                from app.services.clustering_service import GISClusteringService
+                GISClusteringService.assign_or_create_cluster(db, complaint)
+                db.refresh(complaint)
+            except Exception:
+                pass
+
         return complaint
 
     @staticmethod
@@ -220,6 +234,17 @@ class ComplaintService:
             public_comment=public_comment or f"Status changed to {new_status.replace('_', ' ').capitalize()}.",
         )
         db.add(history)
+
+        # Mirror public status comment into citizen-visible updates
+        if public_comment and public_comment.strip():
+            db.add(
+                ComplaintComment(
+                    complaint_id=complaint.id,
+                    author_id=actor_id,
+                    body=f"[{new_status.replace('_', ' ').title()}] {public_comment.strip()}",
+                    visibility="public",
+                )
+            )
 
         # Add internal note if provided
         if internal_note and internal_note.strip():
@@ -265,10 +290,28 @@ class ComplaintService:
         officer_id: Optional[str] = None,
         reason: Optional[str] = None,
     ) -> Complaint:
+        now = datetime.datetime.now(datetime.timezone.utc)
+        prev_status = complaint.status
+        prev_department_id = complaint.assigned_department_id
+        prev_officer_id = complaint.assigned_officer_id
+
+        # Close out any prior active assignment row
+        active_assignments = (
+            db.query(ComplaintAssignment)
+            .filter(
+                ComplaintAssignment.complaint_id == complaint.id,
+                ComplaintAssignment.unassigned_at.is_(None),
+            )
+            .all()
+        )
+        for prior in active_assignments:
+            prior.unassigned_at = now
+
         if department_id:
             complaint.assigned_department_id = department_id
         if officer_id:
             complaint.assigned_officer_id = officer_id
+        complaint.updated_at = now
 
         # Update assignment record
         assignment = ComplaintAssignment(
@@ -276,21 +319,47 @@ class ComplaintService:
             department_id=complaint.assigned_department_id,
             assigned_to=officer_id,
             assigned_by=assigned_by_id,
+            assigned_at=now,
             reason=reason,
         )
         db.add(assignment)
 
         # Status transition to 'assigned' if currently 'submitted', 'acknowledged', or 'under_review'
-        if complaint.status in ["submitted", "acknowledged", "under_review"]:
+        new_status = prev_status
+        if prev_status in ["submitted", "acknowledged", "under_review"]:
+            new_status = "assigned"
             complaint.status = "assigned"
             history = ComplaintStatusHistory(
                 complaint_id=complaint.id,
-                previous_status="under_review",
+                previous_status=prev_status,
                 new_status="assigned",
                 changed_by=assigned_by_id,
-                public_comment="Grievance assigned to department officer for field investigation.",
+                public_comment=reason or "Grievance assigned to department officer for field investigation.",
             )
             db.add(history)
+
+        # Audit log capturing previous/new officer and status
+        audit = AuditLog(
+            actor_id=assigned_by_id,
+            action="COMPLAINT_ASSIGNED",
+            entity_type="complaint",
+            entity_id=complaint.id,
+        )
+        audit.set_metadata(
+            {
+                "ticket_id": complaint.ticket_id,
+                "previous_status": prev_status,
+                "new_status": new_status,
+                "previous_department_id": prev_department_id,
+                "new_department_id": complaint.assigned_department_id,
+                "previous_officer_id": prev_officer_id,
+                "new_officer_id": officer_id,
+                "assigned_by": assigned_by_id,
+                "timestamp": now.isoformat(),
+                "reason": reason,
+            }
+        )
+        db.add(audit)
 
         # Notify assigned officer if specified
         if officer_id:

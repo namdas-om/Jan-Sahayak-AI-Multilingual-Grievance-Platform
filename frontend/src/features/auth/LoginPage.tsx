@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Lock, Mail, AlertCircle, ArrowRight, UserPlus, UserCheck, ChevronDown, ChevronUp } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { DEPARTMENT_HEAD_DEMO_ACCOUNTS } from '../../services/api';
+import { api, DEPARTMENT_HEAD_DEMO_ACCOUNTS } from '../../services/api';
 import { RoleName } from '../../types';
 
 export const LoginPage: React.FC = () => {
@@ -21,6 +21,19 @@ export const LoginPage: React.FC = () => {
   });
   const [showDemoLogins, setShowDemoLogins] = useState(false);
   const [showDeptHeads, setShowDeptHeads] = useState(false);
+  const [demoEnabled, setDemoEnabled] = useState(true);
+
+  useEffect(() => {
+    api.get<{ demo_enabled: boolean }>('/auth/demo-config')
+      .then((res) => {
+        if (typeof res?.demo_enabled === 'boolean') {
+          setDemoEnabled(res.demo_enabled);
+        }
+      })
+      .catch(() => {
+        // Offline/local fallback keeps demoEnabled as configured
+      });
+  }, []);
 
   useEffect(() => {
     if (isAuthenticated && role) {
@@ -175,7 +188,8 @@ export const LoginPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Secondary: Evaluator / Demo Role Testing Card (Placed at the bottom) */}
+        {/* Secondary: Evaluator / Demo Role Testing Card (Placed at the bottom, disabled when backend DEMO_MODE=false) */}
+        {demoEnabled && (
         <div className="bg-surface p-4 rounded-2xl border border-dashed border-slate-300 shadow-sm space-y-3">
           <button
             type="button"
@@ -249,6 +263,7 @@ export const LoginPage: React.FC = () => {
             </div>
           )}
         </div>
+        )}
       </div>
     </div>
   );

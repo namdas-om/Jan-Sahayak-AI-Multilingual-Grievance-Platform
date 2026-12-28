@@ -21,6 +21,8 @@ import { AdminMetrics, Complaint } from '../../types';
 export const AdminDashboard: React.FC = () => {
   const [metrics, setMetrics] = useState<AdminMetrics | null>(null);
   const [complaints, setComplaints] = useState<Complaint[]>([]);
+  const [clusters, setClusters] = useState<any[]>([]);
+  const [predictive, setPredictive] = useState<any>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [escalating, setEscalating] = useState(false);
@@ -33,12 +35,16 @@ export const AdminDashboard: React.FC = () => {
   const loadMetrics = async () => {
     setLoading(true);
     try {
-      const [data, allComplaints] = await Promise.all([
+      const [data, allComplaints, clusterList, predData] = await Promise.all([
         api.get<AdminMetrics>('/admin/overview'),
         api.get<Complaint[]>('/admin/complaints').catch(() => []),
+        api.get<any[]>('/complaints/clusters').catch(() => []),
+        api.get<any>('/admin/predictive-insights').catch(() => null),
       ]);
       setMetrics(data);
       setComplaints(allComplaints);
+      setClusters(Array.isArray(clusterList) ? clusterList : []);
+      setPredictive(predData);
     } catch {
       // Fallback
     } finally {
@@ -238,7 +244,7 @@ export const AdminDashboard: React.FC = () => {
                             <User className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
                             <span>{c.citizen_name || 'Citizen User'}</span>
                           </div>
-                          <div className="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5 break-all">
+                          <div className="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
                             <Mail className="w-3 h-3 text-slate-400 flex-shrink-0" />
                             <span>{c.citizen_email || '—'}</span>
                           </div>
@@ -290,6 +296,51 @@ export const AdminDashboard: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* GIS Clustered Incidents & Predictive Maintenance Insights */}
+      {(clusters.length > 0 || (predictive?.hotspots && predictive.hotspots.length > 0)) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-surface rounded-2xl border border-govborder shadow-sm p-5 space-y-3">
+            <h2 className="text-sm font-bold text-navy-800">GIS Clustered Civic Incidents</h2>
+            {clusters.length === 0 ? (
+              <p className="text-xs text-mutedtext">No multi-citizen GIS incident clusters yet.</p>
+            ) : (
+              <div className="space-y-2">
+                {clusters.slice(0, 5).map((cl) => (
+                  <div key={cl.id} className="p-3 rounded-xl border border-govborder bg-slate-50/60 flex items-center justify-between text-xs">
+                    <div>
+                      <span className="font-mono font-bold text-govblue-600">{cl.incident_code}</span>
+                      <div className="font-semibold text-navy-800">{cl.title}</div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[11px]">
+                      {cl.affected_count} citizen(s)
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="bg-surface rounded-2xl border border-govborder shadow-sm p-5 space-y-3">
+            <h2 className="text-sm font-bold text-navy-800">Predictive Maintenance Hotspots</h2>
+            {!predictive?.hotspots?.length ? (
+              <p className="text-xs text-mutedtext">{predictive?.message || 'Insufficient historical data for hotspot predictions.'}</p>
+            ) : (
+              <div className="space-y-2">
+                {predictive.hotspots.slice(0, 5).map((h: any, idx: number) => (
+                  <div key={idx} className="p-3 rounded-xl border border-govborder bg-slate-50/60 text-xs space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-navy-800">{h.area} · {h.category}</span>
+                      <span className="text-[11px] font-semibold text-govblue-700">{h.historical_count} reports</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600">{h.recommendation}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

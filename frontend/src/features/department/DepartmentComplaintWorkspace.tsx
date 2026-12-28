@@ -13,10 +13,13 @@ import {
   Lock,
   UserCheck,
   AlertTriangle,
+  Upload,
+  Camera,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { Complaint } from '../../types';
+import { CameraCaptureModal } from '../../components/ui/CameraCaptureModal';
 
 interface DeptOfficer {
   id: string;
@@ -43,12 +46,9 @@ export const DepartmentComplaintWorkspace: React.FC = () => {
 
   // Resolution Form
   const [resolutionSummary, setResolutionSummary] = useState('');
+  const [resolutionPhoto, setResolutionPhoto] = useState<File | null>(null);
+  const [showResolutionCamera, setShowResolutionCamera] = useState(false);
   const [resolveSubmitting, setResolveSubmitting] = useState(false);
-
-  // Internal vs Public Note Form
-  const [noteBody, setNoteBody] = useState('');
-  const [noteVisibility, setNoteVisibility] = useState<'public' | 'internal'>('public');
-  const [noteSubmitting, setNoteSubmitting] = useState(false);
 
   // Escalation Form
   const [escalateReason, setEscalateReason] = useState('');
@@ -116,34 +116,27 @@ export const DepartmentComplaintWorkspace: React.FC = () => {
     if (!id || !resolutionSummary.trim()) return;
     setResolveSubmitting(true);
     try {
+      if (resolutionPhoto) {
+        try {
+          const fd = new FormData();
+          fd.append('image', resolutionPhoto);
+          fd.append('attachment_type', 'resolution_after');
+          await api.uploadForm(`/complaints/${id}/verify-image`, fd);
+        } catch {
+          // Non-blocking
+        }
+      }
       await api.post(`/complaints/${id}/resolve`, {
         resolution_summary: resolutionSummary.trim(),
         public_comment: `Grievance resolved: ${resolutionSummary.trim()}`,
       });
       setResolutionSummary('');
+      setResolutionPhoto(null);
       loadComplaint(id);
     } catch (e) {
       alert('Could not resolve case.');
     } finally {
       setResolveSubmitting(false);
-    }
-  };
-
-  const handleAddNote = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!id || !noteBody.trim()) return;
-    setNoteSubmitting(true);
-    try {
-      await api.post(`/complaints/${id}/comments`, {
-        body: noteBody.trim(),
-        visibility: noteVisibility,
-      });
-      setNoteBody('');
-      loadComplaint(id);
-    } catch (e) {
-      alert('Failed to save note.');
-    } finally {
-      setNoteSubmitting(false);
     }
   };
 
@@ -349,59 +342,6 @@ export const DepartmentComplaintWorkspace: React.FC = () => {
             </form>
           </div>
 
-          {/* Action 2: Add Communications or Internal Notes */}
-          <div className="bg-surface rounded-2xl p-6 border border-govborder shadow-sm space-y-4">
-            <h3 className="text-sm font-bold text-navy-800">Add Notes & Responses</h3>
-            <form onSubmit={handleAddNote} className="space-y-3">
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setNoteVisibility('public')}
-                  className={`flex-1 py-1.5 rounded-lg text-xs font-semibold border ${
-                    noteVisibility === 'public'
-                      ? 'bg-govblue-50 text-govblue-600 border-govblue-300'
-                      : 'bg-white text-slate-600 border-slate-200'
-                  }`}
-                >
-                  Citizen-Visible
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setNoteVisibility('internal')}
-                  className={`flex-1 py-1.5 rounded-lg text-xs font-semibold border flex items-center justify-center gap-1 ${
-                    noteVisibility === 'internal'
-                      ? 'bg-amber-50 text-amber-700 border-amber-300'
-                      : 'bg-white text-slate-600 border-slate-200'
-                  }`}
-                >
-                  <Lock className="w-3 h-3" />
-                  <span>Internal Only</span>
-                </button>
-              </div>
-
-              <textarea
-                rows={3}
-                required
-                placeholder={
-                  noteVisibility === 'internal'
-                    ? 'Internal note (field notes, contractor details - hidden from citizen)...'
-                    : 'Public response visible to the citizen on their tracking portal...'
-                }
-                value={noteBody}
-                onChange={(e) => setNoteBody(e.target.value)}
-                className="w-full p-2.5 text-xs rounded-xl border border-govborder focus:ring-2 focus:ring-govblue-500"
-              />
-
-              <button
-                type="submit"
-                disabled={noteSubmitting || !noteBody.trim()}
-                className="w-full bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white font-bold py-2 rounded-xl text-xs transition-colors"
-              >
-                {noteSubmitting ? 'Saving Note...' : 'Save Note'}
-              </button>
-            </form>
-          </div>
-
           {/* Action 3: Resolve Grievance Form */}
           <div className="bg-surface rounded-2xl p-6 border border-emerald-200 bg-emerald-50/30 shadow-sm space-y-3">
             <div className="flex items-center gap-1.5 text-emerald-800 font-bold text-sm">
@@ -420,6 +360,46 @@ export const DepartmentComplaintWorkspace: React.FC = () => {
                 onChange={(e) => setResolutionSummary(e.target.value)}
                 className="w-full p-2.5 text-xs rounded-xl border border-emerald-200 focus:ring-2 focus:ring-emerald-500 bg-white"
               />
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-semibold text-emerald-900 block">After-Resolution Photo (Optional)</label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 text-emerald-900 cursor-pointer">
+                    <Upload className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Upload Photo</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(e) => setResolutionPhoto(e.target.files?.[0] || null)}
+                      className="hidden"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowResolutionCamera(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 text-emerald-900 cursor-pointer"
+                  >
+                    <Camera className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Click Photo</span>
+                  </button>
+                  <CameraCaptureModal
+                    isOpen={showResolutionCamera}
+                    onClose={() => setShowResolutionCamera(false)}
+                    onCapture={(file) => setResolutionPhoto(file)}
+                  />
+                  {resolutionPhoto && (
+                    <span className="text-[11px] text-emerald-800 font-semibold flex items-center gap-2">
+                      <span>{resolutionPhoto.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => setResolutionPhoto(null)}
+                        className="text-rose-600 hover:underline"
+                      >
+                        Remove
+                      </button>
+                    </span>
+                  )}
+                </div>
+              </div>
               <button
                 type="submit"
                 disabled={resolveSubmitting || !resolutionSummary.trim()}

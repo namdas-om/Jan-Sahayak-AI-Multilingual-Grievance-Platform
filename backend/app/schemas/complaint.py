@@ -18,6 +18,8 @@ class ComplaintCreate(BaseModel):
     state: Optional[str] = None
     district: Optional[str] = None
     locality: Optional[str] = None
+    latitude: Optional[float] = Field(default=None, ge=-90.0, le=90.0)
+    longitude: Optional[float] = Field(default=None, ge=-180.0, le=180.0)
     idempotency_key: Optional[str] = None
 
 
@@ -55,6 +57,7 @@ class AttachmentResponse(BaseModel):
     content_type: str
     file_size: int
     storage_path: str
+    attachment_type: str = "evidence"
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -97,6 +100,9 @@ class ComplaintResponse(BaseModel):
     state: Optional[str] = None
     district: Optional[str] = None
     locality: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    cluster_id: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

@@ -194,6 +194,36 @@ export const ComplaintDetail: React.FC = () => {
                 <span>Department Resolution Summary</span>
               </div>
               <p className="text-xs text-emerald-900 leading-relaxed">{complaint.resolution_summary}</p>
+              {complaint.status === 'resolved' && (
+                <div className="pt-2 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!id) return;
+                      try {
+                        await api.post(`/complaints/${id}/verify-resolution`, {
+                          accepted: true,
+                          comment: feedbackComment || 'Citizen confirmed resolution.',
+                          rating: feedbackRating,
+                        });
+                        loadDetail(id);
+                      } catch {
+                        alert('Could not confirm resolution.');
+                      }
+                    }}
+                    className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-1.5 rounded-xl text-xs"
+                  >
+                    Accept & Close Resolution
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowReopenModal(true)}
+                    className="bg-white border border-rose-300 text-rose-700 hover:bg-rose-50 font-bold px-3.5 py-1.5 rounded-xl text-xs"
+                  >
+                    Still Unresolved? Reopen
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

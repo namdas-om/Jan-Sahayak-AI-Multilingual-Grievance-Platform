@@ -31,9 +31,28 @@ class NotificationPreference(Base):
     user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False, index=True)
     email_enabled = Column(Boolean, default=True, nullable=False)
     sms_enabled = Column(Boolean, default=False, nullable=False)
+    whatsapp_enabled = Column(Boolean, default=False, nullable=False)
+    whatsapp_opt_in_at = Column(DateTime(timezone=True), nullable=True)
     in_app_enabled = Column(Boolean, default=True, nullable=False)
     preferred_language = Column(String(20), default="en", nullable=False)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
 
     # Relationships
     user = relationship("User", back_populates="preferences")
+
+
+class NotificationDeliveryLog(Base):
+    __tablename__ = "notification_delivery_logs"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    notification_id = Column(String(36), ForeignKey("notifications.id", ondelete="SET NULL"), nullable=True, index=True)
+    recipient_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    complaint_id = Column(String(36), ForeignKey("complaints.id", ondelete="SET NULL"), nullable=True, index=True)
+    channel = Column(String(30), nullable=False)  # in_app, email, sms, whatsapp
+    provider = Column(String(50), nullable=False)
+    template_name = Column(String(100), nullable=True)
+    status = Column(String(40), nullable=False)  # sent, failed, awaiting_credentials, skipped_no_consent
+    provider_message_id = Column(String(128), nullable=True)
+    error_message = Column(Text, nullable=True)
+    idempotency_key = Column(String(160), unique=True, nullable=True, index=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)

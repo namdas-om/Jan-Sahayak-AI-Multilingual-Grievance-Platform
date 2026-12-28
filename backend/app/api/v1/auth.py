@@ -1,14 +1,23 @@
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Security, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.security import hash_password, verify_password, create_access_token
+from app.core.security import (
+    hash_password,
+    verify_password,
+    needs_rehash,
+    create_access_token,
+    create_refresh_token,
+    decode_token,
+    hash_token,
+)
 from app.core.dependencies import get_current_user, AuthenticatedUserContext
-from app.models.user import User, UserRole
+from app.models.user import User, UserRole, RefreshToken, RevokedAccessToken
 from app.models.notification import NotificationPreference
 from app.models.audit import AuditLog
 from app.schemas.auth import (
@@ -19,9 +28,27 @@ from app.schemas.auth import (
     RoleInfo,
     ProfileUpdate,
     PasswordChange,
+    RefreshTokenRequest,
+    LogoutRequest,
 )
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+_bearer_optional = HTTPBearer(auto_error=False)
+
+
+def _issue_session_tokens(user_id: str, role: str, dept_id: str | None, db: Session) -> tuple[str, str]:
+    access_tok = create_access_token(subject=user_id, role=role, department_id=dept_id)
+    refresh_tok, refresh_jti, refresh_exp = create_refresh_token(subject=user_id)
+    db.add(
+        RefreshToken(
+            id=refresh_jti,
+            user_id=user_id,
+            token_hash=hash_token(refresh_tok),
+            expires_at=refresh_exp,
+        )
+    )
+    db.commit()
+    return access_tok, refresh_tok
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
@@ -67,8 +94,8 @@ def register_user(payload: UserRegister, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(user)
 
-    # Generate JWT token
-    token = create_access_token(subject=user.id, role="citizen")
+    # Generate JWT access + refresh tokens
+    token, refresh_token = _issue_session_tokens(user.id, "citizen", None, db)
     user_resp = UserResponse(
         id=user.id,
         email=user.email,
@@ -79,7 +106,7 @@ def register_user(payload: UserRegister, db: Session = Depends(get_db)):
         roles=[RoleInfo(role="citizen", department_id=None)],
         created_at=user.created_at,
     )
-    return TokenResponse(access_token=token, token_type="bearer", user=user_resp)
+    return TokenResponse(access_token=token, refresh_token=refresh_token, token_type="bearer", user=user_resp)
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -97,11 +124,16 @@ def login_user(payload: UserLogin, db: Session = Depends(get_db)):
             detail="This account has been suspended or deactivated.",
         )
 
+    # Transparently upgrade legacy password hashes to Argon2id
+    if needs_rehash(user.hashed_password):
+        user.hashed_password = hash_password(payload.password)
+        db.commit()
+
     roles = db.query(UserRole).filter(UserRole.user_id == user.id).all()
     primary_role = roles[0].role if roles else "citizen"
     dept_id = roles[0].department_id if roles else None
 
-    token = create_access_token(subject=user.id, role=primary_role, department_id=dept_id)
+    token, refresh_token = _issue_session_tokens(user.id, primary_role, dept_id, db)
 
     role_infos = [RoleInfo(role=r.role, department_id=r.department_id) for r in roles]
     user_resp = UserResponse(
@@ -114,7 +146,7 @@ def login_user(payload: UserLogin, db: Session = Depends(get_db)):
         roles=role_infos,
         created_at=user.created_at,
     )
-    return TokenResponse(access_token=token, token_type="bearer", user=user_resp)
+    return TokenResponse(access_token=token, refresh_token=refresh_token, token_type="bearer", user=user_resp)
 
 
 class GoogleAuthRequest(BaseModel):
@@ -219,10 +251,11 @@ async def google_oauth_login(payload: GoogleAuthRequest, db: Session = Depends(g
     roles = db.query(UserRole).filter(UserRole.user_id == user.id).all()
     primary_role = roles[0].role if roles else "citizen"
     dept_id = roles[0].department_id if roles else None
-    token = create_access_token(subject=user.id, role=primary_role, department_id=dept_id)
+    token, refresh_token = _issue_session_tokens(user.id, primary_role, dept_id, db)
 
     return TokenResponse(
         access_token=token,
+        refresh_token=refresh_token,
         token_type="bearer",
         user=UserResponse(
             id=user.id,
@@ -299,3 +332,115 @@ def change_password(
     user.hashed_password = hash_password(payload.new_password)
     db.commit()
     return {"message": "Password updated successfully."}
+
+
+@router.post("/refresh", response_model=TokenResponse)
+def refresh_access_token(payload: RefreshTokenRequest, db: Session = Depends(get_db)):
+    """Rotates a valid refresh token and issues a new access + refresh token pair."""
+    decoded = decode_token(payload.refresh_token, expected_type="refresh")
+    if not decoded:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired refresh token.",
+        )
+
+    token_digest = hash_token(payload.refresh_token)
+    stored = db.query(RefreshToken).filter(RefreshToken.token_hash == token_digest).first()
+    now = datetime.now(timezone.utc)
+
+    if not stored:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token not recognized.")
+
+    # Reuse detection: if already revoked, revoke all active refresh tokens for this user
+    if stored.revoked_at is not None:
+        db.query(RefreshToken).filter(
+            RefreshToken.user_id == stored.user_id,
+            RefreshToken.revoked_at.is_(None),
+        ).update({"revoked_at": now})
+        db.commit()
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token was already revoked.")
+
+    exp = stored.expires_at
+    if exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    if exp <= now:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token expired.")
+
+    user = db.query(User).filter(User.id == stored.user_id).first()
+    if not user or user.account_status != "active":
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User account unavailable.")
+
+    roles = db.query(UserRole).filter(UserRole.user_id == user.id).all()
+    primary_role = roles[0].role if roles else "citizen"
+    dept_id = roles[0].department_id if roles else None
+
+    new_access = create_access_token(subject=user.id, role=primary_role, department_id=dept_id)
+    new_refresh, new_jti, new_exp = create_refresh_token(subject=user.id)
+
+    stored.revoked_at = now
+    stored.replaced_by_jti = new_jti
+    db.add(
+        RefreshToken(
+            id=new_jti,
+            user_id=user.id,
+            token_hash=hash_token(new_refresh),
+            expires_at=new_exp,
+        )
+    )
+    db.commit()
+
+    return TokenResponse(
+        access_token=new_access,
+        refresh_token=new_refresh,
+        token_type="bearer",
+        user=UserResponse(
+            id=user.id,
+            email=user.email,
+            full_name=user.full_name,
+            preferred_language=user.preferred_language,
+            phone_number=user.phone_number,
+            account_status=user.account_status,
+            roles=[RoleInfo(role=r.role, department_id=r.department_id) for r in roles],
+            created_at=user.created_at,
+        ),
+    )
+
+
+@router.post("/logout")
+def logout_user(
+    payload: LogoutRequest = LogoutRequest(),
+    credentials: HTTPAuthorizationCredentials | None = Security(_bearer_optional),
+    db: Session = Depends(get_db),
+):
+    """Revokes the current access token JTI and optional refresh token."""
+    now = datetime.now(timezone.utc)
+    if credentials:
+        decoded = decode_token(credentials.credentials, expected_type="access")
+        if decoded and decoded.get("jti") and decoded.get("sub"):
+            jti = decoded["jti"]
+            if not db.query(RevokedAccessToken).filter(RevokedAccessToken.jti == jti).first():
+                exp_ts = decoded.get("exp")
+                exp_dt = (
+                    datetime.fromtimestamp(exp_ts, tz=timezone.utc)
+                    if exp_ts
+                    else now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+                )
+                db.add(RevokedAccessToken(jti=jti, user_id=decoded["sub"], expires_at=exp_dt))
+
+    if payload.refresh_token:
+        rt_hash = hash_token(payload.refresh_token)
+        stored = db.query(RefreshToken).filter(RefreshToken.token_hash == rt_hash).first()
+        if stored and stored.revoked_at is None:
+            stored.revoked_at = now
+
+    db.commit()
+    return {"message": "Logged out successfully."}
+
+
+@router.get("/demo-config")
+def get_demo_config():
+    """Reports whether demo quick-switch is enabled (disabled by default in production)."""
+    return {
+        "demo_enabled": settings.is_demo_enabled,
+        "environment": settings.APP_ENV,
+    }

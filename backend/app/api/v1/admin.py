@@ -1,8 +1,10 @@
 import datetime
+import secrets
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from sqlalchemy import func
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.dependencies import require_admin, AuthenticatedUserContext
 from app.models.user import User, UserRole
@@ -332,3 +334,56 @@ def trigger_escalation_sweep(
         "escalated_count": len(escalated_tickets),
         "escalated_tickets": escalated_tickets,
     }
+
+
+@router.api_route("/cron/sla-escalation", methods=["GET", "POST"])
+def cron_sla_escalation_sweep(
+    x_cron_secret: Optional[str] = Header(default=None),
+    authorization: Optional[str] = Header(default=None),
+    db: Session = Depends(get_db),
+):
+    """
+    Stateless scheduled SLA escalation endpoint for Vercel Cron or external workers.
+    Authenticates via CRON_SECRET (X-Cron-Secret or Authorization: Bearer <CRON_SECRET>).
+    """
+    configured_secret = (settings.CRON_SECRET or "").strip()
+    if not configured_secret:
+        if settings.is_production:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="CRON_SECRET is not configured for production scheduler execution.",
+            )
+    else:
+        provided = (x_cron_secret or "").strip()
+        if not provided and authorization and authorization.lower().startswith("bearer "):
+            provided = authorization[7:].strip()
+        if not provided or not secrets.compare_digest(provided, configured_secret):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid scheduler secret.",
+            )
+
+    try:
+        escalated_tickets = EscalationService.run_escalation_check(db)
+        return {
+            "status": "success",
+            "escalated_count": len(escalated_tickets),
+            "escalated_tickets": escalated_tickets,
+        }
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"SLA escalation sweep failed: {exc}",
+        )
+
+
+@router.get("/predictive-insights")
+def get_predictive_maintenance_insights(
+    lookback_days: int = 90,
+    admin: AuthenticatedUserContext = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Returns ML/statistical recurring infrastructure hotspot insights from historical complaints."""
+    from app.services.predictive_service import PredictiveMaintenanceService
+
+    return PredictiveMaintenanceService.generate_insights(db, lookback_days=lookback_days)

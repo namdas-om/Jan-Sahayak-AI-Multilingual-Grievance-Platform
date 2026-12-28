@@ -18,10 +18,13 @@ import {
   Layers,
   MapPin,
   ExternalLink,
+  Upload,
+  Camera,
 } from 'lucide-react';
 import { api, MOCK_LANGUAGES, MOCK_DEPARTMENTS, MOCK_CATEGORIES } from '../../services/api';
 import { LanguageCapability, AIAnalysisResult, Department, ComplaintCategory, Complaint } from '../../types';
 import { useLanguage } from '../../context/LanguageContext';
+import { CameraCaptureModal } from '../../components/ui/CameraCaptureModal';
 
 export const SubmitGrievance: React.FC = () => {
   const navigate = useNavigate();
@@ -43,6 +46,9 @@ export const SubmitGrievance: React.FC = () => {
   const [state, setState] = useState('Maharashtra');
   const [district, setDistrict] = useState('Pune');
   const [locality, setLocality] = useState('');
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoVerification, setPhotoVerification] = useState<any>(null);
+  const [showCameraModal, setShowCameraModal] = useState(false);
 
   // Step 3: Voice Recording State
   const [isRecording, setIsRecording] = useState(false);
@@ -480,6 +486,17 @@ export const SubmitGrievance: React.FC = () => {
       };
 
       const res = await api.post<Complaint>('/complaints', payload);
+      if (photoFile && res?.id) {
+        try {
+          const fd = new FormData();
+          fd.append('image', photoFile);
+          fd.append('attachment_type', 'evidence');
+          const ver = await api.uploadForm<any>(`/complaints/${res.id}/verify-image`, fd);
+          setPhotoVerification(ver);
+        } catch {
+          // Non-blocking: complaint is still saved even if image upload fails
+        }
+      }
       setSubmittedTicket(res);
       setCurrentStep(5);
     } catch (e) {
@@ -694,6 +711,46 @@ export const SubmitGrievance: React.FC = () => {
                   onChange={(e) => setLocality(e.target.value)}
                   className="w-full px-3 py-2 text-xs rounded-xl border border-govborder focus:outline-none focus:ring-2 focus:ring-govblue-500"
                 />
+              </div>
+              <div className="space-y-1.5 sm:col-span-3">
+                <label className="text-xs font-semibold text-navy-800 block">Photo Evidence (Optional — Upload or Click Photo)</label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-govborder bg-white hover:bg-slate-50 text-navy-800 cursor-pointer">
+                    <Upload className="w-3.5 h-3.5 text-govblue-600" />
+                    <span>Upload Photo</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
+                      className="hidden"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowCameraModal(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-govborder bg-white hover:bg-slate-50 text-navy-800 cursor-pointer"
+                  >
+                    <Camera className="w-3.5 h-3.5 text-saffron-500" />
+                    <span>Click Photo (Camera)</span>
+                  </button>
+                  <CameraCaptureModal
+                    isOpen={showCameraModal}
+                    onClose={() => setShowCameraModal(false)}
+                    onCapture={(file) => setPhotoFile(file)}
+                  />
+                  {photoFile && (
+                    <span className="text-[11px] text-emerald-700 font-semibold flex items-center gap-2">
+                      <span>{photoFile.name} ({Math.round(photoFile.size / 1024)} KB)</span>
+                      <button
+                        type="button"
+                        onClick={() => setPhotoFile(null)}
+                        className="text-rose-600 hover:underline"
+                      >
+                        Remove
+                      </button>
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           </div>

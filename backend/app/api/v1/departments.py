@@ -197,6 +197,60 @@ def update_complaint_status_endpoint(
     return format_complaint_response(updated, db)
 
 
+@router.get("/complaints/{complaint_id}/recommend-officers")
+def recommend_officers_for_complaint(
+    complaint_id: str,
+    current_user: AuthenticatedUserContext = Depends(require_department_head),
+    db: Session = Depends(get_db),
+):
+    """Rank eligible field officers in the complaint's department by workload and suitability."""
+    from app.services.routing_service import OfficerRoutingService
+
+    complaint = db.query(Complaint).filter(Complaint.id == complaint_id).first()
+    if not complaint:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Complaint not found")
+    if not current_user.has_role("system_admin") and current_user.department_id:
+        if complaint.assigned_department_id != current_user.department_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Unauthorized for this department")
+
+    return {"recommendations": OfficerRoutingService.recommend_officers(db, complaint)}
+
+
+@router.post("/complaints/{complaint_id}/auto-assign", response_model=ComplaintResponse)
+def auto_assign_best_officer(
+    complaint_id: str,
+    current_user: AuthenticatedUserContext = Depends(require_department_head),
+    db: Session = Depends(get_db),
+):
+    """Automatically assign the highest-suitability available field officer in the department."""
+    from app.services.routing_service import OfficerRoutingService
+
+    complaint = db.query(Complaint).filter(Complaint.id == complaint_id).first()
+    if not complaint:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Complaint not found")
+    if not current_user.has_role("system_admin") and current_user.department_id:
+        if complaint.assigned_department_id != current_user.department_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Unauthorized for this department")
+
+    ranked = OfficerRoutingService.recommend_officers(db, complaint)
+    if not ranked:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No active field officers available in this department.",
+        )
+
+    best = ranked[0]
+    updated = ComplaintService.assign_complaint(
+        db=db,
+        complaint=complaint,
+        assigned_by_id=current_user.id,
+        department_id=complaint.assigned_department_id,
+        officer_id=best["officer_id"],
+        reason=f"Intelligent auto-assignment ({best['reason']}, score={best['suitability_score']})",
+    )
+    return format_complaint_response(updated, db)
+
+
 @router.post("/complaints/{complaint_id}/assign", response_model=ComplaintResponse)
 def assign_complaint_endpoint(
     complaint_id: str,
@@ -224,6 +278,60 @@ def assign_complaint_endpoint(
     return format_complaint_response(updated, db)
 
 
+@router.get("/complaints/{complaint_id}/recommend-officers")
+def recommend_officers_for_complaint(
+    complaint_id: str,
+    current_user: AuthenticatedUserContext = Depends(require_department_head),
+    db: Session = Depends(get_db),
+):
+    """Rank eligible field officers in the complaint's department by workload and suitability."""
+    from app.services.routing_service import OfficerRoutingService
+
+    complaint = db.query(Complaint).filter(Complaint.id == complaint_id).first()
+    if not complaint:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Complaint not found")
+    if not current_user.has_role("system_admin") and current_user.department_id:
+        if complaint.assigned_department_id != current_user.department_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Unauthorized for this department")
+
+    return {"recommendations": OfficerRoutingService.recommend_officers(db, complaint)}
+
+
+@router.post("/complaints/{complaint_id}/auto-assign", response_model=ComplaintResponse)
+def auto_assign_best_officer(
+    complaint_id: str,
+    current_user: AuthenticatedUserContext = Depends(require_department_head),
+    db: Session = Depends(get_db),
+):
+    """Automatically assign the highest-suitability available field officer in the department."""
+    from app.services.routing_service import OfficerRoutingService
+
+    complaint = db.query(Complaint).filter(Complaint.id == complaint_id).first()
+    if not complaint:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Complaint not found")
+    if not current_user.has_role("system_admin") and current_user.department_id:
+        if complaint.assigned_department_id != current_user.department_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Unauthorized for this department")
+
+    ranked = OfficerRoutingService.recommend_officers(db, complaint)
+    if not ranked:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No active field officers available in this department.",
+        )
+
+    best = ranked[0]
+    updated = ComplaintService.assign_complaint(
+        db=db,
+        complaint=complaint,
+        assigned_by_id=current_user.id,
+        department_id=complaint.assigned_department_id,
+        officer_id=best["officer_id"],
+        reason=f"Intelligent auto-assignment ({best['reason']}, score={best['suitability_score']})",
+    )
+    return format_complaint_response(updated, db)
+
+
 @router.post("/complaints/{complaint_id}/escalate", response_model=ComplaintResponse)
 def escalate_complaint_endpoint(
     complaint_id: str,
@@ -246,6 +354,60 @@ def escalate_complaint_endpoint(
     return format_complaint_response(updated, db)
 
 
+@router.get("/complaints/{complaint_id}/recommend-officers")
+def recommend_officers_for_complaint(
+    complaint_id: str,
+    current_user: AuthenticatedUserContext = Depends(require_department_head),
+    db: Session = Depends(get_db),
+):
+    """Rank eligible field officers in the complaint's department by workload and suitability."""
+    from app.services.routing_service import OfficerRoutingService
+
+    complaint = db.query(Complaint).filter(Complaint.id == complaint_id).first()
+    if not complaint:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Complaint not found")
+    if not current_user.has_role("system_admin") and current_user.department_id:
+        if complaint.assigned_department_id != current_user.department_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Unauthorized for this department")
+
+    return {"recommendations": OfficerRoutingService.recommend_officers(db, complaint)}
+
+
+@router.post("/complaints/{complaint_id}/auto-assign", response_model=ComplaintResponse)
+def auto_assign_best_officer(
+    complaint_id: str,
+    current_user: AuthenticatedUserContext = Depends(require_department_head),
+    db: Session = Depends(get_db),
+):
+    """Automatically assign the highest-suitability available field officer in the department."""
+    from app.services.routing_service import OfficerRoutingService
+
+    complaint = db.query(Complaint).filter(Complaint.id == complaint_id).first()
+    if not complaint:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Complaint not found")
+    if not current_user.has_role("system_admin") and current_user.department_id:
+        if complaint.assigned_department_id != current_user.department_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Unauthorized for this department")
+
+    ranked = OfficerRoutingService.recommend_officers(db, complaint)
+    if not ranked:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No active field officers available in this department.",
+        )
+
+    best = ranked[0]
+    updated = ComplaintService.assign_complaint(
+        db=db,
+        complaint=complaint,
+        assigned_by_id=current_user.id,
+        department_id=complaint.assigned_department_id,
+        officer_id=best["officer_id"],
+        reason=f"Intelligent auto-assignment ({best['reason']}, score={best['suitability_score']})",
+    )
+    return format_complaint_response(updated, db)
+
+
 @router.post("/complaints/{complaint_id}/resolve", response_model=ComplaintResponse)
 def resolve_complaint_endpoint(
     complaint_id: str,
@@ -264,5 +426,59 @@ def resolve_complaint_endpoint(
         new_status="resolved",
         actor_id=current_user.id,
         public_comment=payload.public_comment or f"Resolution: {payload.resolution_summary}",
+    )
+    return format_complaint_response(updated, db)
+
+
+@router.get("/complaints/{complaint_id}/recommend-officers")
+def recommend_officers_for_complaint(
+    complaint_id: str,
+    current_user: AuthenticatedUserContext = Depends(require_department_head),
+    db: Session = Depends(get_db),
+):
+    """Rank eligible field officers in the complaint's department by workload and suitability."""
+    from app.services.routing_service import OfficerRoutingService
+
+    complaint = db.query(Complaint).filter(Complaint.id == complaint_id).first()
+    if not complaint:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Complaint not found")
+    if not current_user.has_role("system_admin") and current_user.department_id:
+        if complaint.assigned_department_id != current_user.department_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Unauthorized for this department")
+
+    return {"recommendations": OfficerRoutingService.recommend_officers(db, complaint)}
+
+
+@router.post("/complaints/{complaint_id}/auto-assign", response_model=ComplaintResponse)
+def auto_assign_best_officer(
+    complaint_id: str,
+    current_user: AuthenticatedUserContext = Depends(require_department_head),
+    db: Session = Depends(get_db),
+):
+    """Automatically assign the highest-suitability available field officer in the department."""
+    from app.services.routing_service import OfficerRoutingService
+
+    complaint = db.query(Complaint).filter(Complaint.id == complaint_id).first()
+    if not complaint:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Complaint not found")
+    if not current_user.has_role("system_admin") and current_user.department_id:
+        if complaint.assigned_department_id != current_user.department_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Unauthorized for this department")
+
+    ranked = OfficerRoutingService.recommend_officers(db, complaint)
+    if not ranked:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No active field officers available in this department.",
+        )
+
+    best = ranked[0]
+    updated = ComplaintService.assign_complaint(
+        db=db,
+        complaint=complaint,
+        assigned_by_id=current_user.id,
+        department_id=complaint.assigned_department_id,
+        officer_id=best["officer_id"],
+        reason=f"Intelligent auto-assignment ({best['reason']}, score={best['suitability_score']})",
     )
     return format_complaint_response(updated, db)

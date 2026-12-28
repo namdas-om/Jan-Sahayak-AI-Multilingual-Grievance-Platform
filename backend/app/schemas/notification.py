@@ -19,6 +19,7 @@ class NotificationResponse(BaseModel):
 class NotificationPreferenceUpdate(BaseModel):
     email_enabled: Optional[bool] = None
     sms_enabled: Optional[bool] = None
+    whatsapp_enabled: Optional[bool] = None
     in_app_enabled: Optional[bool] = None
     preferred_language: Optional[str] = None
 
@@ -26,6 +27,7 @@ class NotificationPreferenceUpdate(BaseModel):
 class NotificationPreferenceResponse(BaseModel):
     email_enabled: bool
     sms_enabled: bool
+    whatsapp_enabled: bool = False
     in_app_enabled: bool
     preferred_language: str
 

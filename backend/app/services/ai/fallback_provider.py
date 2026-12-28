@@ -95,13 +95,19 @@ class LocalFallbackAIProvider(BaseAIProvider):
         elif primary_script == "Arabic":
             detected_code = "ur"
         else:
-            detected_code = user_hint if user_hint in SUPPORTED_LANGUAGES else "en"
+            # Check for Hinglish / Romanized Indic code-mixing in Latin script
+            if re.search(r"\b(paani|pani|bijli|sadak|kachra|naala|nala|nahi|hai|kripya|mera|hamare|band|kharab)\b", text.lower()):
+                detected_code = user_hint if user_hint in SUPPORTED_LANGUAGES and user_hint != "en" else "hi"
+                confidence = 0.62
+            else:
+                detected_code = user_hint if user_hint in SUPPORTED_LANGUAGES else "en"
 
         lang_info = get_language_info(detected_code) or SUPPORTED_LANGUAGES["en"]
         return {
             "language_code": detected_code,
             "language_name": lang_info["name"],
             "confidence": confidence,
+            "mixed_language": confidence == 0.62,
             "provider": self.provider_name,
         }
 
@@ -125,7 +131,8 @@ class LocalFallbackAIProvider(BaseAIProvider):
             "transcription": demo_transcription,
             "detected_language": lang,
             "language_name": lang_info["name"],
-            "confidence": 0.82,
+            "confidence": 0.4,
+            "requires_human_review": True,
             "provider": self.provider_name,
         }
 
