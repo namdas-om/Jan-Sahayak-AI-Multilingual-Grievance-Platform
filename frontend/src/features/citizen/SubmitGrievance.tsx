@@ -46,6 +46,11 @@ export const SubmitGrievance: React.FC = () => {
   const [state, setState] = useState('Maharashtra');
   const [district, setDistrict] = useState('Pune');
   const [locality, setLocality] = useState('');
+  const [locationMode, setLocationMode] = useState<'manual' | 'current'>('manual');
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locationMessage, setLocationMessage] = useState<string | null>(null);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoVerification, setPhotoVerification] = useState<any>(null);
   const [showCameraModal, setShowCameraModal] = useState(false);
@@ -439,6 +444,54 @@ export const SubmitGrievance: React.FC = () => {
     setVoiceSuccessMessage('Demo grievance loaded for testing. You can edit this text freely.');
   };
 
+  const handleDetectCurrentLocation = () => {
+    setLocationMode('current');
+    setLocationMessage(null);
+    if (!navigator.geolocation) {
+      setLocationMessage('Geolocation is not supported by this browser. Please enter location manually.');
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        setLatitude(lat);
+        setLongitude(lng);
+        try {
+          const resp = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=en`
+          );
+          if (resp.ok) {
+            const data = await resp.json();
+            const addr = data?.address || {};
+            if (addr.state) setState(addr.state);
+            const dist = addr.state_district || addr.city || addr.town || addr.county;
+            if (dist) setDistrict(dist);
+            const loc = addr.suburb || addr.neighbourhood || addr.village || addr.road || '';
+            if (loc) setLocality(loc);
+            setLocationMessage(`Detected GPS (${lat}, ${lng})`);
+          } else {
+            setLocationMessage(`GPS captured (${lat}, ${lng}). Please verify State/District/Locality.`);
+          }
+        } catch {
+          setLocationMessage(`GPS captured (${lat}, ${lng}). Please verify State/District/Locality.`);
+        } finally {
+          setLocating(false);
+        }
+      },
+      (err) => {
+        setLocating(false);
+        setLocationMessage(
+          err.code === err.PERMISSION_DENIED
+            ? 'Location permission denied. Please allow location access or enter manually.'
+            : 'Could not detect current location. Please enter manually.'
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
   // Step 4 Trigger: Analyze Complaint
   const triggerAiAnalysis = async () => {
     setAiAnalyzing(true);
@@ -482,6 +535,7 @@ export const SubmitGrievance: React.FC = () => {
         state,
         district,
         locality,
+        ...(latitude !== null && longitude !== null ? { latitude, longitude } : {}),
         idempotency_key: idempotencyKeyRef.current,
       };
 
@@ -678,6 +732,43 @@ export const SubmitGrievance: React.FC = () => {
                   </button>
                 </div>
               )}
+            </div>
+
+            {/* Location Mode Selector */}
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-navy-800 block">Grievance Location</label>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLocationMode('manual');
+                    setLocationMessage(null);
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                    locationMode === 'manual'
+                      ? 'bg-govblue-50 text-govblue-700 border-govblue-300'
+                      : 'bg-white text-slate-600 border-govborder hover:bg-slate-50'
+                  }`}
+                >
+                  Enter Manually
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDetectCurrentLocation}
+                  disabled={locating}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                    locationMode === 'current'
+                      ? 'bg-govblue-50 text-govblue-700 border-govblue-300'
+                      : 'bg-white text-slate-600 border-govborder hover:bg-slate-50'
+                  }`}
+                >
+                  <MapPin className="w-3.5 h-3.5 text-saffron-500" />
+                  <span>{locating ? 'Detecting Location...' : 'Use Current Location'}</span>
+                </button>
+                {locationMessage && (
+                  <span className="text-[11px] text-slate-600 font-medium">{locationMessage}</span>
+                )}
+              </div>
             </div>
 
             {/* Location fields */}
