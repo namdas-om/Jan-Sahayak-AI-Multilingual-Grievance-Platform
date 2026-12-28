@@ -121,6 +121,35 @@ def update_user_roles(
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
 
+    if payload.role in ("department_head", "department_officer") and not payload.department_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A department must be selected for department_head or department_officer roles.",
+        )
+
+    # Enforce at most one Department Head per department
+    if payload.role == "department_head":
+        existing_head_role = (
+            db.query(UserRole)
+            .filter(
+                UserRole.role == "department_head",
+                UserRole.department_id == payload.department_id,
+                UserRole.user_id != user.id,
+            )
+            .first()
+        )
+        if existing_head_role:
+            existing_head = db.query(User).filter(User.id == existing_head_role.user_id).first()
+            head_label = (
+                f"{existing_head.full_name} ({existing_head.email})"
+                if existing_head
+                else existing_head_role.user_id
+            )
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"This department already has a Department Head: {head_label}. Reassign them first.",
+            )
+
     # Clear previous roles and assign updated role
     db.query(UserRole).filter(UserRole.user_id == user.id).delete()
     new_role = UserRole(

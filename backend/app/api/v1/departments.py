@@ -12,6 +12,7 @@ from app.core.dependencies import (
 )
 from app.models.complaint import Complaint, ComplaintStatusHistory
 from app.models.department import Department, ComplaintCategory
+from app.models.user import User, UserRole
 from app.schemas.department import DepartmentResponse, CategoryResponse
 from app.schemas.complaint import (
     ComplaintResponse,
@@ -59,6 +60,9 @@ def get_department_complaints(
         if not current_user.department_id:
             return []
         query = query.filter(Complaint.assigned_department_id == current_user.department_id)
+        # Field officers (who are not department heads) only see complaints assigned to them
+        if not current_user.has_role("department_head"):
+            query = query.filter(Complaint.assigned_officer_id == current_user.id)
 
     if assigned_to_me:
         query = query.filter(Complaint.assigned_officer_id == current_user.id)
@@ -78,6 +82,32 @@ def get_department_complaints(
     return [format_complaint_response(c, db) for c in complaints]
 
 
+@router.get("/departments/me/officers")
+def list_department_officers(
+    department_id: Optional[str] = None,
+    current_user: AuthenticatedUserContext = Depends(require_department_head),
+    db: Session = Depends(get_db),
+):
+    """List field officers in the Department Head's department for complaint assignment."""
+    target_dept = department_id if current_user.has_role("system_admin") and department_id else current_user.department_id
+    query = (
+        db.query(User)
+        .join(UserRole, User.id == UserRole.user_id)
+        .filter(UserRole.role == "department_officer")
+    )
+    if target_dept:
+        query = query.filter(UserRole.department_id == target_dept)
+    officers = query.order_by(User.full_name.asc()).all()
+    return [
+        {
+            "id": u.id,
+            "full_name": u.full_name,
+            "email": u.email,
+        }
+        for u in officers
+    ]
+
+
 @router.get("/departments/me/analytics")
 def get_department_analytics(
     current_user: AuthenticatedUserContext = Depends(require_department_staff),
@@ -85,8 +115,14 @@ def get_department_analytics(
 ):
     dept_id = current_user.department_id
     query = db.query(Complaint)
+    is_field_officer_only = (
+        not current_user.has_role("system_admin")
+        and not current_user.has_role("department_head")
+    )
     if not current_user.has_role("system_admin") and dept_id:
         query = query.filter(Complaint.assigned_department_id == dept_id)
+    if is_field_officer_only:
+        query = query.filter(Complaint.assigned_officer_id == current_user.id)
 
     total_assigned = query.count()
     new_received = query.filter(Complaint.status == "submitted").count()
@@ -165,18 +201,23 @@ def update_complaint_status_endpoint(
 def assign_complaint_endpoint(
     complaint_id: str,
     payload: AssignRequest,
-    current_user: AuthenticatedUserContext = Depends(require_department_staff),
+    current_user: AuthenticatedUserContext = Depends(require_department_head),
     db: Session = Depends(get_db),
 ):
     complaint = db.query(Complaint).filter(Complaint.id == complaint_id).first()
     if not complaint:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Complaint not found")
 
+    if not current_user.has_role("system_admin") and current_user.department_id:
+        if complaint.assigned_department_id and complaint.assigned_department_id != current_user.department_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Unauthorized for this department")
+
+    target_dept = payload.department_id or complaint.assigned_department_id or current_user.department_id
     updated = ComplaintService.assign_complaint(
         db=db,
         complaint=complaint,
         assigned_by_id=current_user.id,
-        department_id=payload.department_id,
+        department_id=target_dept,
         officer_id=payload.officer_id,
         reason=payload.reason,
     )

@@ -14,9 +14,12 @@ import {
   Building2,
 } from 'lucide-react';
 import { api, MOCK_DEPARTMENTS } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 import { Complaint } from '../../types';
 
 export const DepartmentDashboard: React.FC = () => {
+  const { role } = useAuth();
+  const isHeadOrAdmin = role === 'department_head' || role === 'system_admin';
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [analytics, setAnalytics] = useState<any>(null);
   const [selectedDept, setSelectedDept] = useState<string>('all');
@@ -63,9 +66,17 @@ export const DepartmentDashboard: React.FC = () => {
     <div className="space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <span className="text-xs font-bold text-govblue-600 uppercase tracking-wider">Operational Workbench</span>
-          <h1 className="text-2xl font-extrabold text-navy-800 mt-0.5">Department Grievance Queue</h1>
-          <p className="text-xs text-mutedtext">Review incoming complaints, prioritize urgent alerts, and update field resolution.</p>
+          <span className="text-xs font-bold text-govblue-600 uppercase tracking-wider">
+            {isHeadOrAdmin ? 'Department Head Portal' : 'Field Officer Workbench'}
+          </span>
+          <h1 className="text-2xl font-extrabold text-navy-800 mt-0.5">
+            {isHeadOrAdmin ? 'Department Grievance Queue' : 'My Assigned Field Cases'}
+          </h1>
+          <p className="text-xs text-mutedtext">
+            {isHeadOrAdmin
+              ? 'Oversee all department grievances, assign complaints to field officers, and monitor SLAs.'
+              : 'Investigate grievances assigned to you by your Department Head and submit field resolutions.'}
+          </p>
         </div>
         <div className="flex items-center gap-2 bg-white border border-govborder rounded-xl px-3 py-2 shadow-sm">
           <Building2 className="w-4 h-4 text-govblue-600 flex-shrink-0" />

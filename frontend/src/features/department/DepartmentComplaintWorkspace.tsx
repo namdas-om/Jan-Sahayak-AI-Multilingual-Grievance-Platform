@@ -15,13 +15,26 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { api } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 import { Complaint } from '../../types';
+
+interface DeptOfficer {
+  id: string;
+  full_name: string;
+  email: string;
+}
 
 export const DepartmentComplaintWorkspace: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { role } = useAuth();
+  const isHeadOrAdmin = role === 'department_head' || role === 'system_admin';
   const [complaint, setComplaint] = useState<Complaint | null>(null);
   const [loading, setLoading] = useState(true);
+  const [officers, setOfficers] = useState<DeptOfficer[]>([]);
+  const [selectedOfficerId, setSelectedOfficerId] = useState<string>('');
+  const [assignReason, setAssignReason] = useState<string>('');
+  const [assignSubmitting, setAssignSubmitting] = useState(false);
 
   // Status Action Form
   const [targetStatus, setTargetStatus] = useState<string>('in_progress');
@@ -43,17 +56,40 @@ export const DepartmentComplaintWorkspace: React.FC = () => {
 
   useEffect(() => {
     if (id) loadComplaint(id);
-  }, [id]);
+    if (isHeadOrAdmin) {
+      api.get<DeptOfficer[]>('/departments/me/officers').then(setOfficers).catch(() => {});
+    }
+  }, [id, isHeadOrAdmin]);
 
   const loadComplaint = async (cid: string) => {
     setLoading(true);
     try {
       const data = await api.get<Complaint>(`/complaints/${cid}`);
       setComplaint(data);
+      if (data.assigned_officer_id) setSelectedOfficerId(data.assigned_officer_id);
     } catch {
       // Fallback
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleAssignOfficer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!id || !selectedOfficerId) return;
+    setAssignSubmitting(true);
+    try {
+      await api.post(`/complaints/${id}/assign`, {
+        department_id: complaint?.assigned_department_id,
+        officer_id: selectedOfficerId,
+        reason: assignReason.trim() || 'Assigned to field officer by Department Head',
+      });
+      setAssignReason('');
+      loadComplaint(id);
+    } catch {
+      alert('Failed to assign complaint to officer.');
+    } finally {
+      setAssignSubmitting(false);
     }
   };
 
@@ -235,6 +271,51 @@ export const DepartmentComplaintWorkspace: React.FC = () => {
 
         {/* Right Side: Action Drawer & Case Operations (5 cols) */}
         <div className="lg:col-span-5 space-y-6">
+          {/* Action 0 (Department Head / Admin Only): Assign to Field Officer */}
+          {isHeadOrAdmin && (
+            <div className="bg-surface rounded-2xl p-6 border border-govborder shadow-sm space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-navy-800 flex items-center gap-1.5">
+                  <UserCheck className="w-4 h-4 text-govblue-600" />
+                  <span>Assign to Field Officer</span>
+                </h3>
+                {complaint.assigned_officer_name && (
+                  <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
+                    {complaint.assigned_officer_name}
+                  </span>
+                )}
+              </div>
+              <form onSubmit={handleAssignOfficer} className="space-y-2.5">
+                <select
+                  value={selectedOfficerId}
+                  onChange={(e) => setSelectedOfficerId(e.target.value)}
+                  className="w-full p-2 text-xs rounded-xl border border-govborder font-semibold text-navy-800 bg-white focus:ring-2 focus:ring-govblue-500"
+                >
+                  <option value="">-- Select Field Officer --</option>
+                  {officers.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.full_name} ({o.email})
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  placeholder="Assignment note (optional)..."
+                  value={assignReason}
+                  onChange={(e) => setAssignReason(e.target.value)}
+                  className="w-full p-2 text-xs rounded-xl border border-govborder bg-white focus:ring-2 focus:ring-govblue-500"
+                />
+                <button
+                  type="submit"
+                  disabled={assignSubmitting || !selectedOfficerId}
+                  className="w-full bg-navy-800 hover:bg-navy-700 disabled:opacity-50 text-white font-bold py-2 rounded-xl text-xs transition-colors"
+                >
+                  {assignSubmitting ? 'Assigning...' : 'Assign Field Officer'}
+                </button>
+              </form>
+            </div>
+          )}
+
           {/* Action 1: Update Status Form */}
           <div className="bg-surface rounded-2xl p-6 border border-govborder shadow-sm space-y-4">
             <h3 className="text-sm font-bold text-navy-800">Update Case Status</h3>
