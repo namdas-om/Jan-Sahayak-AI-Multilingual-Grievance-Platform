@@ -99,11 +99,9 @@ class Settings(BaseSettings):
 
     @property
     def is_demo_enabled(self) -> bool:
-        if self.is_production:
-            return False
         if self.DEMO_MODE is not None:
             return bool(self.DEMO_MODE)
-        return True
+        return not self.is_production
 
     @property
     def effective_jwt_secret(self) -> str:

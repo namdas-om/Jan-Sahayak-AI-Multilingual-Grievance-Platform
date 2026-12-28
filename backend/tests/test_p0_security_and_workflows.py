@@ -90,7 +90,7 @@ def test_refresh_token_rotation_and_logout_revocation(client: TestClient, db_ses
 
 
 def test_production_config_fails_safely_without_jwt_secret_and_disables_demo():
-    prod_missing = Settings(APP_ENV="production", JWT_SECRET="", SUPABASE_JWT_SECRET="")
+    prod_missing = Settings(APP_ENV="production", JWT_SECRET="", SUPABASE_JWT_SECRET="", DEMO_MODE=None, _env_file=None)
     assert prod_missing.is_demo_enabled is False
     try:
         _ = prod_missing.effective_jwt_secret
@@ -101,6 +101,8 @@ def test_production_config_fails_safely_without_jwt_secret_and_disables_demo():
     prod_valid = Settings(
         APP_ENV="production",
         JWT_SECRET="super-secure-production-secret-key-at-least-32-chars",
+        DEMO_MODE=None,
+        _env_file=None,
     )
     assert prod_valid.effective_jwt_secret.startswith("super-secure")
     assert prod_valid.is_demo_enabled is False
