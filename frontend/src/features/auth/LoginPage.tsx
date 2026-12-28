@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Lock, Mail, AlertCircle, ArrowRight, UserPlus, UserCheck, ChevronDown, ChevronUp } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { DEPARTMENT_HEAD_DEMO_ACCOUNTS } from '../../services/api';
 import { RoleName } from '../../types';
 
 export const LoginPage: React.FC = () => {
@@ -19,6 +20,7 @@ export const LoginPage: React.FC = () => {
     return null;
   });
   const [showDemoLogins, setShowDemoLogins] = useState(false);
+  const [showDeptHeads, setShowDeptHeads] = useState(false);
 
   useEffect(() => {
     if (isAuthenticated && role) {
@@ -45,11 +47,11 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const handleDemoLogin = async (role: RoleName) => {
+  const handleDemoLogin = async (role: RoleName, emailOverride?: string) => {
     setLoading(true);
     setError(null);
     try {
-      await loginWithDemo(role);
+      await loginWithDemo(role, emailOverride);
       if (role === 'system_admin') navigate('/admin/dashboard', { replace: true });
       else if (role === 'department_head' || role === 'department_officer') navigate('/department/dashboard', { replace: true });
       else navigate('/citizen/dashboard', { replace: true });
@@ -206,11 +208,11 @@ export const LoginPage: React.FC = () => {
                   <span className="text-[10px] text-govblue-600 font-bold">&rarr;</span>
                 </button>
                 <button
-                  onClick={() => handleDemoLogin('department_head')}
+                  onClick={() => setShowDeptHeads(!showDeptHeads)}
                   className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-govblue-500 text-slate-700 font-semibold text-left transition-colors flex items-center justify-between cursor-pointer"
                 >
-                  <span>Dept Head</span>
-                  <span className="text-[10px] text-govblue-600 font-bold">&rarr;</span>
+                  <span>Dept Head ({DEPARTMENT_HEAD_DEMO_ACCOUNTS.length})</span>
+                  <span className="text-[10px] text-govblue-600 font-bold">{showDeptHeads ? '▲' : '▼'}</span>
                 </button>
                 <button
                   onClick={() => handleDemoLogin('system_admin')}
@@ -220,6 +222,30 @@ export const LoginPage: React.FC = () => {
                   <span className="text-[10px] text-govblue-600 font-bold">&rarr;</span>
                 </button>
               </div>
+
+              {showDeptHeads && (
+                <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                  <p className="text-[11px] font-semibold text-navy-800">Select Department Head Account:</p>
+                  <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+                    {DEPARTMENT_HEAD_DEMO_ACCOUNTS.map((head) => (
+                      <button
+                        key={head.email}
+                        type="button"
+                        onClick={() => handleDemoLogin('department_head', head.email)}
+                        className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 hover:border-govblue-500 hover:bg-blue-50/40 text-left transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-navy-800 truncate">{head.department_name}</div>
+                          <div className="text-[11px] text-slate-600 truncate">
+                            {head.full_name} · <span className="font-mono text-[10px] text-slate-400">{head.email}</span>
+                          </div>
+                        </div>
+                        <span className="text-[10px] font-bold text-govblue-600 flex-shrink-0">Sign In &rarr;</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

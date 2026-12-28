@@ -117,6 +117,22 @@ export const MOCK_DEPARTMENTS: Department[] = [
   { id: 'd7', name: 'Department of School Education', code: 'DSE', jurisdiction: 'Statewide', is_active: true, created_at: new Date().toISOString() },
   { id: 'd8', name: 'Food & Civil Supplies Department', code: 'FCSD', jurisdiction: 'Statewide', is_active: true, created_at: new Date().toISOString() },
   { id: 'd9', name: 'Department of Police & Public Safety', code: 'DPPS', jurisdiction: 'Statewide', is_active: true, created_at: new Date().toISOString() },
+  { id: 'd10', name: 'Revenue & Land Administration', code: 'RLA', jurisdiction: 'Statewide', is_active: true, created_at: new Date().toISOString() },
+  { id: 'd11', name: 'General Administration Department', code: 'GAD', jurisdiction: 'Statewide', is_active: true, created_at: new Date().toISOString() },
+];
+
+export const DEPARTMENT_HEAD_DEMO_ACCOUNTS = [
+  { email: 'head.water@jansahayak.gov.in', full_name: 'Dr. Sunita Deshmukh', department_id: 'd1', department_name: 'Department of Water Supply & Sewerage', department_code: 'DWSS' },
+  { email: 'head.power@jansahayak.gov.in', full_name: 'Rajesh Kulkarni', department_id: 'd2', department_name: 'Department of Energy & Power', department_code: 'DEP' },
+  { email: 'head.pwd@jansahayak.gov.in', full_name: 'Vikram Singh', department_id: 'd3', department_name: 'Public Works Department (PWD)', department_code: 'PWD' },
+  { email: 'head.sanitation@jansahayak.gov.in', full_name: 'Meera Nair', department_id: 'd4', department_name: 'Municipal Corporation & Sanitation', department_code: 'MCS' },
+  { email: 'head.health@jansahayak.gov.in', full_name: 'Dr. Arvind Joshi', department_id: 'd5', department_name: 'Department of Health & Family Welfare', department_code: 'DHF' },
+  { email: 'head.transport@jansahayak.gov.in', full_name: 'Sanjay Rao', department_id: 'd6', department_name: 'Department of Transport', department_code: 'DOT' },
+  { email: 'head.education@jansahayak.gov.in', full_name: 'Kavita Sharma', department_id: 'd7', department_name: 'Department of School Education', department_code: 'DSE' },
+  { email: 'head.food@jansahayak.gov.in', full_name: 'Deepak Gupta', department_id: 'd8', department_name: 'Food & Civil Supplies Department', department_code: 'FCSD' },
+  { email: 'head.safety@jansahayak.gov.in', full_name: 'Inspector Anil Patil', department_id: 'd9', department_name: 'Department of Police & Public Safety', department_code: 'DPPS' },
+  { email: 'head.revenue@jansahayak.gov.in', full_name: 'Priya Iyer', department_id: 'd10', department_name: 'Revenue & Land Administration', department_code: 'RLA' },
+  { email: 'head.general@jansahayak.gov.in', full_name: 'Suresh Menon', department_id: 'd11', department_name: 'General Administration Department', department_code: 'GAD' },
 ];
 
 export const MOCK_CATEGORIES: ComplaintCategory[] = [
@@ -314,9 +330,11 @@ function handleFallback<T>(endpoint: string, options: RequestInit, originalError
     const demoAccounts: Record<string, { role: any; name: string; dept?: string }> = {
       'citizen@jansahayak.gov.in': { role: 'citizen', name: 'Ramesh Kumar (Citizen)' },
       'officer.water@jansahayak.gov.in': { role: 'department_officer', name: 'Amit Verma (Field Officer)', dept: 'd1' },
-      'head.water@jansahayak.gov.in': { role: 'department_head', name: 'Dr. Sunita Deshmukh (Dept Head)', dept: 'd1' },
       'admin@jansahayak.gov.in': { role: 'system_admin', name: 'Om Namdas (System Admin)' },
     };
+    for (const h of DEPARTMENT_HEAD_DEMO_ACCOUNTS) {
+      demoAccounts[h.email] = { role: 'department_head', name: `${h.full_name} (Dept Head)`, dept: h.department_id };
+    }
 
     const demo = demoAccounts[emailClean];
     if (demo) {

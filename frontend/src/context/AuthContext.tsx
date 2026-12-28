@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User, RoleName } from '../types';
-import { api, getToken, setToken, removeToken, getStoredUser, setStoredUser } from '../services/api';
+import { api, getToken, setToken, removeToken, getStoredUser, setStoredUser, DEPARTMENT_HEAD_DEMO_ACCOUNTS } from '../services/api';
 
 interface AuthContextType {
   user: User | null;
@@ -9,7 +9,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<User>;
-  loginWithDemo: (role: RoleName) => Promise<void> | void;
+  loginWithDemo: (role: RoleName, emailOverride?: string) => Promise<void> | void;
   loginWithGoogle: () => void;
   register: (data: any) => Promise<void>;
   updateUser: (updated: User) => void;
@@ -102,11 +102,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const loginWithDemo = async (demoRole: RoleName) => {
+  const loginWithDemo = async (demoRole: RoleName, emailOverride?: string) => {
     const demoCredentials: Record<RoleName, { email: string; pass: string }> = {
       citizen: { email: 'citizen@jansahayak.gov.in', pass: 'CitizenPassword@2026' },
       department_officer: { email: 'officer.water@jansahayak.gov.in', pass: 'StaffPassword@2026' },
-      department_head: { email: 'head.water@jansahayak.gov.in', pass: 'StaffPassword@2026' },
+      department_head: { email: emailOverride || 'head.water@jansahayak.gov.in', pass: 'StaffPassword@2026' },
       system_admin: { email: 'admin@jansahayak.gov.in', pass: 'AdminPassword@2026' },
     };
 
@@ -119,6 +119,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.warn('Backend demo login fallback to offline state:', err);
       }
     }
+
+    const matchedHead = DEPARTMENT_HEAD_DEMO_ACCOUNTS.find((h) => h.email === (emailOverride || 'head.water@jansahayak.gov.in')) || DEPARTMENT_HEAD_DEMO_ACCOUNTS[0];
 
     const demoAccounts: Record<RoleName, User> = {
       citizen: {
@@ -141,12 +143,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         created_at: new Date().toISOString(),
       },
       department_head: {
-        id: 'demo-head-1',
-        email: 'head.water@jansahayak.gov.in',
-        full_name: 'Dr. Sunita Deshmukh (Dept Head)',
-        preferred_language: 'mr',
+        id: `demo-head-${matchedHead.department_id}`,
+        email: matchedHead.email,
+        full_name: `${matchedHead.full_name} (Dept Head)`,
+        preferred_language: 'en',
         account_status: 'active',
-        roles: [{ role: 'department_head', department_id: 'd1' }],
+        roles: [{ role: 'department_head', department_id: matchedHead.department_id }],
         created_at: new Date().toISOString(),
       },
       system_admin: {

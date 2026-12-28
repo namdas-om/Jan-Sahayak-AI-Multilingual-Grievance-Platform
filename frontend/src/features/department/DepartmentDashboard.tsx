@@ -15,26 +15,40 @@ import {
 } from 'lucide-react';
 import { api, MOCK_DEPARTMENTS } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { Complaint } from '../../types';
+import { Complaint, Department } from '../../types';
 
 export const DepartmentDashboard: React.FC = () => {
-  const { role } = useAuth();
+  const { role, user } = useAuth();
   const isHeadOrAdmin = role === 'department_head' || role === 'system_admin';
+  const isAdmin = role === 'system_admin';
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [analytics, setAnalytics] = useState<any>(null);
+  const [departments, setDepartments] = useState<Department[]>(MOCK_DEPARTMENTS);
   const [selectedDept, setSelectedDept] = useState<string>('all');
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    api.get<Department[]>('/departments').then((res) => {
+      if (Array.isArray(res) && res.length > 0) setDepartments(res);
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     loadData();
   }, [selectedDept]);
 
+  const userDeptId = user?.roles?.[0]?.department_id;
+  const userDeptName =
+    departments.find((d) => d.id === userDeptId)?.name ||
+    MOCK_DEPARTMENTS.find((d) => d.id === userDeptId)?.name ||
+    'Assigned Department';
+
   const loadData = async () => {
     setLoading(true);
     try {
-      const endpoint = selectedDept === 'all'
-        ? '/departments/me/complaints'
-        : `/departments/me/complaints?department_id=${selectedDept}`;
+      const endpoint = isAdmin && selectedDept !== 'all'
+        ? `/departments/me/complaints?department_id=${selectedDept}`
+        : '/departments/me/complaints';
       const [compList, stats] = await Promise.all([
         api.get<Complaint[]>(endpoint),
         api.get<any>('/departments/me/analytics'),
@@ -78,21 +92,31 @@ export const DepartmentDashboard: React.FC = () => {
               : 'Investigate grievances assigned to you by your Department Head and submit field resolutions.'}
           </p>
         </div>
-        <div className="flex items-center gap-2 bg-white border border-govborder rounded-xl px-3 py-2 shadow-sm">
-          <Building2 className="w-4 h-4 text-govblue-600 flex-shrink-0" />
-          <select
-            value={selectedDept}
-            onChange={(e) => setSelectedDept(e.target.value)}
-            className="text-xs font-semibold text-navy-800 bg-transparent focus:outline-none cursor-pointer"
-          >
-            <option value="all">🏢 All Departments (Full Statewide Queue)</option>
-            {MOCK_DEPARTMENTS.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name} ({d.code})
-              </option>
-            ))}
-          </select>
-        </div>
+        {isAdmin ? (
+          <div className="flex items-center gap-2 bg-white border border-govborder rounded-xl px-3 py-2 shadow-sm">
+            <Building2 className="w-4 h-4 text-govblue-600 flex-shrink-0" />
+            <select
+              value={selectedDept}
+              onChange={(e) => setSelectedDept(e.target.value)}
+              className="text-xs font-semibold text-navy-800 bg-transparent focus:outline-none cursor-pointer"
+            >
+              <option value="all">🏢 All Departments (Full Statewide Queue)</option>
+              {departments.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name} ({d.code})
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-xl px-3.5 py-2 shadow-sm">
+            <Building2 className="w-4 h-4 text-govblue-600 flex-shrink-0" />
+            <div className="text-xs">
+              <div className="font-bold text-navy-800">{userDeptName}</div>
+              {user?.full_name && <div className="text-[11px] text-slate-600">{user.full_name}</div>}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* KPI Cards */}
