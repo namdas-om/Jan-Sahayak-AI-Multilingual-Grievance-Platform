@@ -453,6 +453,13 @@ function handleFallback<T>(endpoint: string, options: RequestInit, originalError
     return MOCK_DEPARTMENTS as unknown as T;
   }
 
+  if (endpoint === '/departments/me/officers') {
+    return [
+      { id: 'u-2', full_name: 'Amit Verma (Field Officer)', email: 'officer.water@jansahayak.gov.in' },
+      { id: 'u-2b', full_name: 'Nikhil Joshi (Field Officer)', email: 'officer.water2@jansahayak.gov.in' },
+    ] as unknown as T;
+  }
+
   // Categories endpoint
   if (endpoint === '/departments/categories') {
     return MOCK_CATEGORIES as unknown as T;

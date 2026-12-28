@@ -126,14 +126,14 @@ export const MyComplaints: React.FC = () => {
               <tbody className="divide-y divide-govborder text-slate-700">
                 {filteredComplaints.map((c) => (
                   <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="py-3.5 px-4 font-mono font-bold text-govblue-600">{c.ticket_id}</td>
+                    <td className="py-3.5 px-4 font-mono font-bold text-govblue-600 whitespace-nowrap">{c.ticket_id}</td>
                     <td className="py-3.5 px-4 font-semibold text-navy-800 max-w-xs truncate">{c.title}</td>
                     <td className="py-3.5 px-4 text-slate-600">{c.department_name || 'Routing...'}</td>
                     <td className="py-3.5 px-4">
                       <span className="capitalize font-semibold text-[11px]">{c.priority}</span>
                     </td>
-                    <td className="py-3.5 px-4 text-mutedtext">{new Date(c.submitted_at).toLocaleDateString()}</td>
-                    <td className="py-3.5 px-4">{getStatusBadge(c.status)}</td>
+                    <td className="py-3.5 px-4 text-mutedtext whitespace-nowrap">{new Date(c.submitted_at).toLocaleDateString()}</td>
+                    <td className="py-3.5 px-4 whitespace-nowrap">{getStatusBadge(c.status)}</td>
                     <td className="py-3.5 px-4 text-right">
                       <Link
                         to={`/citizen/complaints/${c.id}`}

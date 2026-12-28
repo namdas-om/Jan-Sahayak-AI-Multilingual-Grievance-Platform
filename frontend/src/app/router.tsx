@@ -88,6 +88,8 @@ export const AppRouter: React.FC = () => {
       <Route path="/languages" element={<PublicLayout><SupportedLanguagesPage /></PublicLayout>} />
       <Route path="/about" element={<PublicLayout><AboutPage /></PublicLayout>} />
       <Route path="/help" element={<PublicLayout><HelpFaqPage /></PublicLayout>} />
+      <Route path="/faq" element={<Navigate to="/help" replace />} />
+      <Route path="/citizen/submit" element={<Navigate to="/citizen/complaints/new" replace />} />
       <Route path="/track" element={<PublicLayout><TrackPublicComplaintPage /></PublicLayout>} />
       <Route path="/privacy" element={<PublicLayout><PrivacyPolicyPage /></PublicLayout>} />
       <Route path="/terms" element={<PublicLayout><TermsPage /></PublicLayout>} />
